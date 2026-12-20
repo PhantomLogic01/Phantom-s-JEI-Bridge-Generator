@@ -1,0 +1,2537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phantom's JEI — Bridge Pack Generator (HD 3D Models)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    :root {
+      --bg-base: #0b0f17;
+      --bg-panel: #131a26;
+      --bg-slot: #1a2333;
+      --border-ore: #28354b;
+      --accent-green: #22c55e;
+      --accent-violet: #a855f7;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, rgba(168, 85, 247, 0.08), transparent 40%),
+                  radial-gradient(circle at top left, rgba(34, 197, 94, 0.08), transparent 40%),
+                  var(--bg-base);
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+    .ore-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-ore);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 24px rgba(0,0,0,0.35);
+    }
+    .ore-slot {
+      background: var(--bg-slot);
+      border: 1px solid #243045;
+    }
+    .drop-active {
+      border-color: #22c55e !important;
+      background: rgba(34, 197, 94, 0.08) !important;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+    }
+    .btn-primary {
+      background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+      border: 1px solid #4ade80;
+      color: #052e16;
+      font-weight: 700;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary {
+      background: #1d2738;
+      border: 1px solid #33435e;
+      color: #e2e8f0;
+      font-weight: 600;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .btn-secondary:hover:not(:disabled) { background: #263349; border-color: #4b6186; }
+    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f1520; }
+    ::-webkit-scrollbar-thumb { background: #2b3952; border-radius: 4px; }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="max-w-5xl mx-auto px-4 py-6 sm:py-8 space-y-5">
+
+    <!-- Header -->
+    <header class="ore-panel rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-lg bg-gradient-to-br from-emerald-500/20 to-purple-500/25 border border-emerald-400/40 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+            <line x1="12" y1="22.08" x2="12" y2="12"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Phantom's JEI Bridge Generator</h1>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">For Phantom's JEI</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">HD 128×128 Z-Buffer 3D</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Drop any Bedrock <span class="mono text-slate-300">.mcaddon</span> / <span class="mono text-slate-300">.mcpack</span> — renders <strong class="text-sky-300">in-game inventory quality 3D models &amp; blocks</strong> while keeping plants, doors &amp; flat items in crisp 2D.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnLoadDemo" type="button" class="btn-secondary text-xs px-3 py-2 rounded-lg">Load Sample</button>
+        <button id="btnClearAll" type="button" class="btn-secondary text-xs px-3 py-2 rounded-lg text-rose-300 hover:text-rose-200" disabled>Clear All</button>
+      </div>
+    </header>
+
+    <!-- Drop Zone -->
+    <section id="dropZone" class="ore-panel rounded-xl p-6 sm:p-8 border-2 border-dashed border-slate-600/80 text-center cursor-pointer transition-all">
+      <input id="fileInput" type="file" multiple accept=".mcaddon,.mcpack,.zip" class="hidden" />
+      <div class="max-w-lg mx-auto space-y-2.5">
+        <div class="w-12 h-12 mx-auto rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+          <svg class="w-6 h-6 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <p class="text-sm sm:text-base font-semibold text-white">Drop <span class="text-emerald-400">.mcaddon</span>, <span class="text-emerald-400">.mcpack</span>, or <span class="text-emerald-400">.zip</span> files here — or click to browse</p>
+        <p class="text-xs text-slate-400">Runs 100% locally in your browser · True per-pixel Z-buffer for <span class="mono text-slate-300">models/*.geo.json</span> · Handles 200 MB+ packs</p>
+      </div>
+      <div id="scanProgressWrap" class="hidden mt-5 max-w-md mx-auto space-y-1.5">
+        <div class="flex justify-between text-xs text-slate-300">
+          <span id="scanStatusText">Scanning archive...</span>
+          <span id="scanPctText" class="mono">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div id="scanBar" class="h-full bg-gradient-to-r from-emerald-500 to-sky-400 transition-all duration-150" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Summary Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div class="ore-panel rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">Loaded Add-Ons</div>
+        <div id="kpiAddons" class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">0</div>
+      </div>
+      <div class="ore-panel rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">Recipes Extracted</div>
+        <div id="kpiRecipes" class="text-xl sm:text-2xl font-extrabold text-emerald-400 mt-0.5">0</div>
+      </div>
+      <div class="ore-panel rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">Geo Models Found</div>
+        <div id="kpiTextures" class="text-xl sm:text-2xl font-extrabold text-purple-400 mt-0.5">0</div>
+      </div>
+      <div class="ore-panel rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">3D Rendered Icons</div>
+        <div id="kpi3D" class="text-xl sm:text-2xl font-extrabold text-sky-400 mt-0.5">0</div>
+      </div>
+      <div class="ore-panel rounded-xl p-3.5 col-span-2 sm:col-span-1">
+        <div class="text-xs text-slate-400">Custom Stations</div>
+        <div id="kpiStations" class="text-xl sm:text-2xl font-extrabold text-amber-400 mt-0.5">0</div>
+      </div>
+    </section>
+
+    <!-- Export Controls Panel -->
+    <section class="ore-panel rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div class="flex-1">
+          <label for="bridgeNameInput" class="block text-xs font-semibold text-slate-300 mb-1.5">Bridge Pack Name</label>
+          <input id="bridgeNameInput" type="text" value="Phantom's JEI Modpack Bridge" class="w-full ore-slot rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnDownloadMcpack" type="button" class="btn-primary text-xs sm:text-sm px-4 py-2.5 rounded-lg flex items-center gap-2" disabled>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span id="btnDownloadLabel">Download .mcaddon Bridge (3D)</span>
+          </button>
+          <button id="btnDownloadZip" type="button" class="btn-secondary text-xs sm:text-sm px-3.5 py-2.5 rounded-lg" disabled>Download .zip</button>
+          <button id="btnCopyJson" type="button" class="btn-secondary text-xs sm:text-sm px-3.5 py-2.5 rounded-lg" disabled>Copy JSON Code</button>
+        </div>
+      </div>
+
+      <!-- 3D Isometric Toggle + Quality Selector -->
+      <div class="ore-slot rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <label for="toggle3DBlocks" class="flex items-start sm:items-center gap-3 cursor-pointer select-none">
+          <input id="toggle3DBlocks" type="checkbox" checked class="mt-0.5 sm:mt-0 w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+          <div>
+            <div class="text-xs sm:text-sm font-semibold text-white">Render Custom 3D Models &amp; Isometric Blocks <span class="text-sky-300 font-medium">(Vanilla Inventory Style)</span></div>
+            <div class="text-xs text-slate-400">Uses vanilla geometries for cubes, slabs, stairs, buttons, fences, fence gates, walls &amp; pressure plates, first-state rendering for multi-state custom models, and 2D item textures for boats, doors &amp; plants.</div>
+          </div>
+        </label>
+        <div class="flex items-center gap-2 shrink-0 self-start sm:self-center">
+          <select id="renderResSelect" class="bg-slate-900/90 border border-slate-700 rounded-md px-2.5 py-1 text-xs text-sky-300 font-semibold focus:outline-none focus:border-sky-400" title="Icon render resolution">
+            <option value="128" selected>128×128 (HD)</option>
+            <option value="64">64×64 (Compact)</option>
+          </select>
+          <span id="modeBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30">BP + RP (.mcaddon)</span>
+        </div>
+      </div>
+
+      <p id="exportHintText" class="text-xs text-slate-400">
+        Exports a single <span class="mono text-emerald-300">.mcaddon</span> (Bridge BP + Bridge RP) that registers recipes via <span class="mono text-emerald-300">pl:jei_register</span> and displays crisp HD 3D models &amp; blocks right inside <strong class="text-slate-200">Phantom's JEI</strong>.
+      </p>
+    </section>
+
+    <!-- Main Tabs -->
+    <section class="ore-panel rounded-xl overflow-hidden">
+      <div class="flex border-b border-slate-700/80 bg-slate-900/50 px-3 pt-2 gap-1 overflow-x-auto">
+        <button data-tab="addons" class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-emerald-400 text-emerald-300 bg-slate-800/60 shrink-0">Add-Ons (<span id="tabAddonCount">0</span>)</button>
+        <button data-tab="preview3d" class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 shrink-0">3D Models &amp; Blocks (<span id="tab3DCount">0</span>)</button>
+        <button data-tab="stations" class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 shrink-0">Custom Stations (<span id="tabStationCount">0</span>)</button>
+        <button data-tab="recipes" class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 shrink-0">Recipe Preview (<span id="tabRecipeCount">0</span>)</button>
+      </div>
+
+      <!-- Tab: Add-Ons -->
+      <div id="panel-addons" class="tab-panel p-4 sm:p-5">
+        <div id="addonsList" class="space-y-2.5">
+          <div class="text-center py-8 text-sm text-slate-400">No add-ons scanned yet. Drop a <span class="mono text-slate-300">.mcaddon</span> or click <strong class="text-slate-200">Load Sample</strong> to preview HD 3D model rendering.</div>
+        </div>
+      </div>
+
+      <!-- Tab: 3D Models & Blocks Preview -->
+      <div id="panel-preview3d" class="tab-panel hidden p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button data-shape-filter="all" type="button" class="shape-filter-btn text-xs px-2.5 py-1 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold">All</button>
+            <button data-shape-filter="model" type="button" class="shape-filter-btn text-xs px-2.5 py-1 rounded-md bg-slate-800 text-slate-400 border border-slate-700 hover:text-slate-200 font-semibold">Custom .geo Models</button>
+            <button data-shape-filter="block" type="button" class="shape-filter-btn text-xs px-2.5 py-1 rounded-md bg-slate-800 text-slate-400 border border-slate-700 hover:text-slate-200 font-semibold">Cubes / Slabs / Stairs</button>
+          </div>
+          <input id="preview3dSearchInput" type="text" placeholder="Filter 3D models &amp; blocks..." class="sm:w-56 ore-slot rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div id="preview3dGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5 max-h-[28rem] overflow-y-auto pr-1">
+          <div class="col-span-full text-center py-8 text-sm text-slate-400">Drop an add-on or click <strong class="text-slate-200">Load Sample</strong> to see rendered HD 3D custom models &amp; blocks.</div>
+        </div>
+      </div>
+
+      <!-- Tab: Custom Stations -->
+      <div id="panel-stations" class="tab-panel hidden p-4 sm:p-5 space-y-3">
+        <p class="text-xs text-slate-400">Detected non-vanilla crafting table tags. Customize how each station's name and 3D block icon appear in Phantom's JEI.</p>
+        <div id="stationsList" class="space-y-2.5">
+          <div class="text-center py-6 text-sm text-slate-400">No custom crafting stations detected yet.</div>
+        </div>
+      </div>
+
+      <!-- Tab: Recipe Preview -->
+      <div id="panel-recipes" class="tab-panel hidden p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="recipeSearchInput" type="text" placeholder="Filter recipes by output, ingredient, or station..." class="flex-1 ore-slot rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-400" />
+          <select id="recipeTypeFilter" class="ore-slot rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-400">
+            <option value="all">All Types</option>
+            <option value="crafting">Crafting</option>
+            <option value="stonecutting">Stonecutter</option>
+            <option value="smelting">Smelting</option>
+            <option value="smithing">Smithing</option>
+          </select>
+        </div>
+        <div id="recipesPreviewList" class="space-y-2 max-h-96 overflow-y-auto pr-1">
+          <div class="text-center py-6 text-sm text-slate-400">Drop an add-on to inspect extracted recipes.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm ore-panel border-emerald-500/50 rounded-lg px-4 py-3 text-xs sm:text-sm text-emerald-200 shadow-xl"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PURE-JS ZERO-DEPENDENCY ZIP READER & WRITER (supports Store & Deflate)
+    // =========================================================================
+    const CRC_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function crc32(bytes) {
+      let c = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    }
+
+    async function inflateRaw(compressedBytes) {
+      if (typeof DecompressionStream === "undefined") {
+        throw new Error("This browser does not support DecompressionStream('deflate-raw'). Please use Chrome, Edge, Safari 16.4+, or Firefox 113+.");
+      }
+      const ds = new DecompressionStream("deflate-raw");
+      const writer = ds.writable.getWriter();
+      writer.write(compressedBytes);
+      writer.close();
+      const chunks = [];
+      const reader = ds.readable.getReader();
+      let totalLen = 0;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        totalLen += value.length;
+      }
+      const out = new Uint8Array(totalLen);
+      let off = 0;
+      for (const ch of chunks) { out.set(ch, off); off += ch.length; }
+      return out;
+    }
+
+    function readZipDirectory(buffer) {
+      const view = new DataView(buffer);
+      const u8 = new Uint8Array(buffer);
+      const len = u8.length;
+      let eocd = -1;
+      const minPos = Math.max(0, len - 65558);
+      for (let i = len - 22; i >= minPos; i--) {
+        if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd === -1) throw new Error("Not a valid ZIP / .mcaddon / .mcpack archive.");
+
+      const cdSize = view.getUint32(eocd + 12, true);
+      const cdOffset = view.getUint32(eocd + 16, true);
+      const decoder = new TextDecoder("utf-8");
+      const entries = [];
+      let pos = cdOffset;
+      const cdEnd = cdOffset + cdSize;
+
+      while (pos < cdEnd && pos + 46 <= len) {
+        if (view.getUint32(pos, true) !== 0x02014b50) break;
+        const method = view.getUint16(pos + 10, true);
+        const compSize = view.getUint32(pos + 20, true);
+        const uncompSize = view.getUint32(pos + 24, true);
+        const nameLen = view.getUint16(pos + 28, true);
+        const extraLen = view.getUint16(pos + 30, true);
+        const commentLen = view.getUint16(pos + 32, true);
+        const localHeaderOffset = view.getUint32(pos + 42, true);
+        const name = decoder.decode(u8.subarray(pos + 46, pos + 46 + nameLen));
+        entries.push({ name, method, compSize, uncompSize, localHeaderOffset, buffer });
+        pos += 46 + nameLen + extraLen + commentLen;
+      }
+      return entries;
+    }
+
+    async function readZipEntryBytes(entry) {
+      const view = new DataView(entry.buffer);
+      const u8 = new Uint8Array(entry.buffer);
+      const lh = entry.localHeaderOffset;
+      if (view.getUint32(lh, true) !== 0x04034b50) throw new Error("Corrupted local ZIP header.");
+      const nameLen = view.getUint16(lh + 26, true);
+      const extraLen = view.getUint16(lh + 28, true);
+      const dataStart = lh + 30 + nameLen + extraLen;
+      const slice = u8.subarray(dataStart, dataStart + entry.compSize);
+      if (entry.method === 0) return slice;
+      if (entry.method === 8) return await inflateRaw(slice);
+      throw new Error(`Unsupported ZIP compression method: ${entry.method}`);
+    }
+
+    function buildZipBlob(fileMap) {
+      const encoder = new TextEncoder();
+      const localParts = [];
+      const cdParts = [];
+      let offset = 0;
+
+      for (const f of fileMap) {
+        const nameBytes = encoder.encode(f.name);
+        const dataBytes = typeof f.content === "string" ? encoder.encode(f.content) : f.content;
+        const crc = crc32(dataBytes);
+
+        const lh = new ArrayBuffer(30);
+        const lhv = new DataView(lh);
+        lhv.setUint32(0, 0x04034b50, true);
+        lhv.setUint16(4, 20, true);
+        lhv.setUint16(6, 0x0800, true);
+        lhv.setUint16(8, 0, true);
+        lhv.setUint16(10, 0, true);
+        lhv.setUint16(12, 0, true);
+        lhv.setUint32(14, crc, true);
+        lhv.setUint32(18, dataBytes.length, true);
+        lhv.setUint32(22, dataBytes.length, true);
+        lhv.setUint16(26, nameBytes.length, true);
+        lhv.setUint16(28, 0, true);
+
+        localParts.push(new Uint8Array(lh), nameBytes, dataBytes);
+
+        const cd = new ArrayBuffer(46);
+        const cdv = new DataView(cd);
+        cdv.setUint32(0, 0x02014b50, true);
+        cdv.setUint16(4, 20, true);
+        cdv.setUint16(6, 20, true);
+        cdv.setUint16(8, 0x0800, true);
+        cdv.setUint16(10, 0, true);
+        cdv.setUint16(12, 0, true);
+        cdv.setUint16(14, 0, true);
+        cdv.setUint32(16, crc, true);
+        cdv.setUint32(20, dataBytes.length, true);
+        cdv.setUint32(24, dataBytes.length, true);
+        cdv.setUint16(28, nameBytes.length, true);
+        cdv.setUint16(30, 0, true);
+        cdv.setUint16(32, 0, true);
+        cdv.setUint16(34, 0, true);
+        cdv.setUint16(36, 0, true);
+        cdv.setUint32(38, 0, true);
+        cdv.setUint32(42, offset, true);
+
+        cdParts.push(new Uint8Array(cd), nameBytes);
+        offset += 30 + nameBytes.length + dataBytes.length;
+      }
+
+      let cdSize = 0;
+      for (const p of cdParts) cdSize += p.length;
+
+      const eocd = new ArrayBuffer(22);
+      const ev = new DataView(eocd);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, fileMap.length, true);
+      ev.setUint16(10, fileMap.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      return new Blob([...localParts, ...cdParts, new Uint8Array(eocd)], { type: "application/zip" });
+    }
+
+    // =========================================================================
+    // 2. HD PER-PIXEL Z-BUFFER 3D RENDERER (Bedrock .geo.json & Blocks)
+    // =========================================================================
+    function extractTexBuffer(img) {
+      // Converts ImageBitmap / Image / HTMLCanvasElement into a fast pixel buffer
+      // Automatically crops the first frame of Bedrock vertical flipbook strips
+      const w = img.width || 16;
+      const h = img.height || 16;
+      const frameH = (h > w && h % w === 0) ? w : h;
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = frameH;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0, w, frameH, 0, 0, w, frameH);
+      const idata = ctx.getImageData(0, 0, w, frameH);
+      return { w, h: frameH, data: idata.data };
+    }
+
+    async function decodeTexBufferFromBytes(bytes, ext) {
+      const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "image/png";
+      const blob = new Blob([bytes], { type: mime });
+      let img = null;
+      if (typeof createImageBitmap === "function") {
+        try { img = await createImageBitmap(blob); } catch {}
+      }
+      if (!img) {
+        img = await new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(blob);
+          const el = new Image();
+          el.onload = () => { URL.revokeObjectURL(url); resolve(el); };
+          el.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+          el.src = url;
+        });
+      }
+      const buf = extractTexBuffer(img);
+      if (img && typeof img.close === "function") {
+        try { img.close(); } catch {}
+      }
+      return buf;
+    }
+
+    function parseGeoModelsFromJson(jsonObj) {
+      const out = [];
+      if (!jsonObj || typeof jsonObj !== "object") return out;
+      if (Array.isArray(jsonObj["minecraft:geometry"])) {
+        for (const g of jsonObj["minecraft:geometry"]) {
+          const desc = g && g.description;
+          if (desc && desc.identifier && Array.isArray(g.bones)) {
+            out.push({
+              identifier: desc.identifier,
+              textureWidth: Math.max(1, Number(desc.texture_width) || 16),
+              textureHeight: Math.max(1, Number(desc.texture_height) || 16),
+              bones: g.bones,
+            });
+          }
+        }
+      } else {
+        for (const [k, v] of Object.entries(jsonObj)) {
+          if (k.startsWith("geometry.") && v && Array.isArray(v.bones)) {
+            out.push({
+              identifier: k,
+              textureWidth: Math.max(1, Number(v.texturewidth || v.texture_width) || 16),
+              textureHeight: Math.max(1, Number(v.textureheight || v.texture_height) || 16),
+              bones: v.bones,
+            });
+          }
+        }
+      }
+      return out;
+    }
+
+    // Detects vanilla 2D-inventory blocks: plants, flowers, saplings, doors, signs, torches, panes, cross-planes, etc.
+    const VANILLA_2D_ID_RE = /(?:^|_)(?:door|boat|chest_boat|raft|minecart|sapling|flower|tulip|daisy|poppy|orchid|allium|bluet|dandelion|cornflower|lily|rose|peony|lilac|sunflower|fern|grass|tall_grass|seagrass|kelp|vine|vines|bush|shrub|plant|crop|wheat|seeds|berry|berries|mushroom|fungus|roots|sprout|sprouts|clover|reed|reeds|cane|bamboo|coral_fan|coral|sign|hanging_sign|torch|lantern|chain|bars|pane|rail|lever|ladder|web|cobweb|cake|bed|campfire|candle|banner|bell|painting|item_frame|flower_pot|brewing_stand|cauldron|hopper|repeater|comparator|tripwire|lichen|dripstone|bud|cluster)(?:s)?$/;
+    const VANILLA_2D_GEO_RE = /(?:cross|plant|flower|sapling|door|grass|vine|torch|pane|flat|billboard|sprite)/i;
+
+    function isFlatOrCrossGeo(geo) {
+      if (!geo || !Array.isArray(geo.bones)) return false;
+      let totalCubes = 0;
+      let flatCubes = 0;
+      for (const b of geo.bones) {
+        if (!b || !Array.isArray(b.cubes)) continue;
+        for (const c of b.cubes) {
+          if (!c || !Array.isArray(c.size)) continue;
+          totalCubes++;
+          if (Math.abs(c.size[0]) <= 0.05 || Math.abs(c.size[1]) <= 0.05 || Math.abs(c.size[2]) <= 0.05) {
+            flatCubes++;
+          }
+        }
+      }
+      return totalCubes > 0 && flatCubes === totalCubes;
+    }
+
+    function shouldStayVanilla2D(bid, geoId, geo, item2DSpriteSet) {
+      if (item2DSpriteSet && item2DSpriteSet.has(bid)) return true;
+      const short = (bid.includes(":") ? bid.split(":")[1] : bid).toLowerCase();
+      if (VANILLA_2D_ID_RE.test(short)) return true;
+      if (geoId && VANILLA_2D_GEO_RE.test(String(geoId))) return true;
+      if (geo && isFlatOrCrossGeo(geo)) return true;
+      return false;
+    }
+
+    // Evaluates Bedrock block states & Molang conditions using the block's FIRST state
+    function extractFirstBlockState(blk) {
+      const map = {};
+      const states = blk && blk.description && blk.description.states;
+      if (!states || typeof states !== "object") return map;
+      for (const [k, v] of Object.entries(states)) {
+        if (Array.isArray(v) && v.length > 0) map[k] = v[0];
+        else if (v && typeof v === "object" && v.values && v.values.min !== undefined) map[k] = v.values.min;
+        else map[k] = 0;
+      }
+      return map;
+    }
+
+    function evalMolangConditionForFirstState(expr, firstStateMap) {
+      if (typeof expr === "boolean") return expr;
+      if (typeof expr === "number") return expr !== 0;
+      if (typeof expr !== "string") return true;
+      const trimmed = expr.trim();
+      if (!trimmed) return true;
+      if (trimmed === "true" || trimmed === "1") return true;
+      if (trimmed === "false" || trimmed === "0") return false;
+      // Split OR clauses
+      const orParts = trimmed.split("||");
+      for (const orPart of orParts) {
+        const andParts = orPart.split("&&");
+        let andOk = true;
+        for (const rawClause of andParts) {
+          let clause = rawClause.trim();
+          while (clause.startsWith("(") && clause.endsWith(")")) clause = clause.slice(1, -1).trim();
+          let negate = false;
+          if (clause.startsWith("!")) { negate = true; clause = clause.slice(1).trim(); }
+          const m = clause.match(/^(?:q|query)\.block_state\(\s*['"]([^'"]+)['"]\s*\)(?:\s*(==|!=)\s*(.+))?$/i);
+          if (m) {
+            const stKey = m[1];
+            const op = m[2];
+            const rawVal = m[3] ? m[3].trim() : null;
+            const curVal = firstStateMap ? firstStateMap[stKey] : undefined;
+            let res = true;
+            if (!op) {
+              res = Boolean(curVal);
+            } else {
+              let targetVal = rawVal;
+              if ((targetVal.startsWith("'") && targetVal.endsWith("'")) || (targetVal.startsWith('"') && targetVal.endsWith('"'))) {
+                targetVal = targetVal.slice(1, -1);
+              } else if (targetVal === "true") targetVal = true;
+              else if (targetVal === "false") targetVal = false;
+              else if (!Number.isNaN(Number(targetVal))) targetVal = Number(targetVal);
+              res = (op === "==") ? (String(curVal) === String(targetVal)) : (String(curVal) !== String(targetVal));
+            }
+            if (negate) res = !res;
+            if (!res) { andOk = false; break; }
+          }
+        }
+        if (andOk) return true;
+      }
+      return false;
+    }
+
+    function resolveFirstStateBoneVisibility(rawBoneVis, firstStateMap) {
+      if (!rawBoneVis || typeof rawBoneVis !== "object") return null;
+      const out = {};
+      for (const [bName, cond] of Object.entries(rawBoneVis)) {
+        out[bName] = evalMolangConditionForFirstState(cond, firstStateMap);
+      }
+      return out;
+    }
+
+    function rotateAroundPivot(pt, pivot, rotDeg) {
+      if (!rotDeg || (rotDeg[0] === 0 && rotDeg[1] === 0 && rotDeg[2] === 0)) return pt;
+      const px = pivot ? (pivot[0] || 0) : 0;
+      const py = pivot ? (pivot[1] || 0) : 0;
+      const pz = pivot ? (pivot[2] || 0) : 0;
+      let x = pt[0] - px;
+      let y = pt[1] - py;
+      let z = pt[2] - pz;
+
+      const rad = Math.PI / 180;
+      if (rotDeg[0]) {
+        const a = rotDeg[0] * rad, c = Math.cos(a), s = Math.sin(a);
+        const ny = y * c - z * s;
+        const nz = y * s + z * c;
+        y = ny; z = nz;
+      }
+      if (rotDeg[1]) {
+        const a = rotDeg[1] * rad, c = Math.cos(a), s = Math.sin(a);
+        const nx = x * c + z * s;
+        const nz = -x * s + z * c;
+        x = nx; z = nz;
+      }
+      if (rotDeg[2]) {
+        const a = rotDeg[2] * rad, c = Math.cos(a), s = Math.sin(a);
+        const nx = x * c - y * s;
+        const ny = x * s + y * c;
+        x = nx; y = ny;
+      }
+      return [x + px, y + py, z + pz];
+    }
+
+    function buildBoneTransformFn(bone, boneMap) {
+      const chain = [];
+      let cur = bone;
+      let guard = 0;
+      while (cur && guard++ < 16) {
+        if (cur.rotation && (cur.rotation[0] || cur.rotation[1] || cur.rotation[2])) {
+          chain.push({ pivot: cur.pivot || [0, 0, 0], rotation: cur.rotation });
+        }
+        cur = cur.parent ? boneMap.get(cur.parent) : null;
+      }
+      return (pt) => {
+        let p = pt;
+        for (const step of chain) p = rotateAroundPivot(p, step.pivot, step.rotation);
+        return p;
+      };
+    }
+
+    function resolveCubeFaceUV(cube, faceName, w, h, d) {
+      const uv = cube.uv;
+      if (Array.isArray(uv)) {
+        const u = uv[0] || 0;
+        const v = uv[1] || 0;
+        const dx = Math.floor(Math.abs(w));
+        const dy = Math.floor(Math.abs(h));
+        const dz = Math.floor(Math.abs(d));
+        const mirror = !!cube.mirror;
+        let rect = null;
+        if (faceName === "north") rect = [u + dz, v + dz, dx, dy];
+        else if (faceName === "south") rect = [u + dz + dx + dz, v + dz, dx, dy];
+        else if (faceName === "east") rect = mirror ? [u + dz + dx, v + dz, dz, dy] : [u, v + dz, dz, dy];
+        else if (faceName === "west") rect = mirror ? [u, v + dz, dz, dy] : [u + dz + dx, v + dz, dz, dy];
+        else if (faceName === "up") rect = [u + dz, v, dx, dz];
+        else if (faceName === "down") rect = [u + dz + dx, v + dz, dx, -dz];
+        if (!rect) return null;
+        if (mirror && (faceName === "north" || faceName === "south" || faceName === "up" || faceName === "down")) {
+          rect[0] += rect[2];
+          rect[2] = -rect[2];
+        }
+        return { u: rect[0], v: rect[1], us: rect[2], vs: rect[3], rot: 0, mat: "*" };
+      }
+      if (uv && typeof uv === "object") {
+        const f = uv[faceName];
+        if (!f || !Array.isArray(f.uv)) return null;
+        const us = Array.isArray(f.uv_size) ? f.uv_size[0] : (faceName === "east" || faceName === "west" ? d : w);
+        const vs = Array.isArray(f.uv_size) ? f.uv_size[1] : (faceName === "up" || faceName === "down" ? d : h);
+        const rot = Number(f.uv_rotation) || 0;
+        return { u: f.uv[0] || 0, v: f.uv[1] || 0, us, vs, rot, mat: f.material_instance || "*" };
+      }
+      return null;
+    }
+
+    function rasterizeTexturedTri(outRGBA, zBuf, size, v0, v1, v2, texBuf, lightMul) {
+      const minX = Math.max(0, Math.floor(Math.min(v0.x, v1.x, v2.x)));
+      const maxX = Math.min(size - 1, Math.ceil(Math.max(v0.x, v1.x, v2.x)));
+      const minY = Math.max(0, Math.floor(Math.min(v0.y, v1.y, v2.y)));
+      const maxY = Math.min(size - 1, Math.ceil(Math.max(v0.y, v1.y, v2.y)));
+      if (minX > maxX || minY > maxY) return;
+
+      const x0 = v0.x, y0 = v0.y, z0 = v0.z, u0 = v0.u, tv0 = v0.v;
+      const x1 = v1.x, y1 = v1.y, z1 = v1.z, u1 = v1.u, tv1 = v1.v;
+      const x2 = v2.x, y2 = v2.y, z2 = v2.z, u2 = v2.u, tv2 = v2.v;
+
+      const denom = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2);
+      if (Math.abs(denom) < 1e-6) return;
+      const invDenom = 1 / denom;
+
+      const tw = texBuf.w;
+      const th = texBuf.h;
+      const tdata = texBuf.data;
+
+      for (let py = minY; py <= maxY; py++) {
+        const cy = py + 0.5;
+        const rowOff = py * size;
+        for (let px = minX; px <= maxX; px++) {
+          const cx = px + 0.5;
+          const w0 = ((y1 - y2) * (cx - x2) + (x2 - x1) * (cy - y2)) * invDenom;
+          if (w0 < -0.001) continue;
+          const w1 = ((y2 - y0) * (cx - x2) + (x0 - x2) * (cy - y2)) * invDenom;
+          if (w1 < -0.001) continue;
+          const w2 = 1 - w0 - w1;
+          if (w2 < -0.001) continue;
+
+          const z = w0 * z0 + w1 * z1 + w2 * z2;
+          const pIdx = rowOff + px;
+          if (z >= zBuf[pIdx]) continue;
+
+          const u = w0 * u0 + w1 * u1 + w2 * u2;
+          const v = w0 * tv0 + w1 * tv1 + w2 * tv2;
+
+          let tx = Math.floor(u);
+          let ty = Math.floor(v);
+          if (tx < 0) tx = 0; else if (tx >= tw) tx = tw - 1;
+          if (ty < 0) ty = 0; else if (ty >= th) ty = th - 1;
+
+          const tOff = (ty * tw + tx) * 4;
+          const a = tdata[tOff + 3];
+          if (a < 128) continue; // Alpha-test cutout
+
+          zBuf[pIdx] = z;
+          const oOff = pIdx * 4;
+          outRGBA[oOff]     = (tdata[tOff]     * lightMul) | 0;
+          outRGBA[oOff + 1] = (tdata[tOff + 1] * lightMul) | 0;
+          outRGBA[oOff + 2] = (tdata[tOff + 2] * lightMul) | 0;
+          outRGBA[oOff + 3] = 255;
+        }
+      }
+    }
+
+    function renderGeoZBufferCanvas(geo, matTexMap, fallbackTex, boneVisibility, size = 128) {
+      if (!geo || !Array.isArray(geo.bones) || !geo.bones.length) return null;
+      const boneMap = new Map();
+      for (const b of geo.bones) {
+        if (b && b.name) boneMap.set(b.name, b);
+      }
+
+      // Isometric orthonormal camera basis (camera at +X, +Y, -Z looking at origin)
+      const INV_SQRT2 = 0.70710678;
+      const INV_SQRT6 = 0.40824829;
+      const INV_SQRT3 = 0.57735027;
+      const viewDir = [-INV_SQRT3, -INV_SQRT3, INV_SQRT3]; // into screen
+
+      const project = (p) => ({
+        rx: (-p[0] - p[2]) * INV_SQRT2,
+        ry: (-p[0] + 2 * p[1] + p[2]) * INV_SQRT6,
+        depth: (-p[0] - p[1] + p[2]) * INV_SQRT3,
+      });
+
+      // Exact Bedrock outward face definitions in [TL, TR, BR, BL] UV order
+      // Outward normal is strictly (BL - TL) x (TR - TL)
+      const FACE_DEFS = [
+        { name: "north", idx: [2, 3, 0, 1] }, // z = z0, outward (0, 0, -1)
+        { name: "south", idx: [7, 6, 5, 4] }, // z = z1, outward (0, 0, +1)
+        { name: "east",  idx: [3, 7, 4, 0] }, // x = x0, outward (-1, 0, 0)
+        { name: "west",  idx: [6, 2, 1, 5] }, // x = x1, outward (+1, 0, 0)
+        { name: "up",    idx: [3, 2, 6, 7] }, // y = y1, outward (0, +1, 0)
+        { name: "down",  idx: [4, 5, 1, 0] }, // y = y0, outward (0, -1, 0)
+      ];
+
+      const quads = [];
+      let minRx = Infinity, maxRx = -Infinity, minRy = Infinity, maxRy = -Infinity;
+
+      for (const bone of geo.bones) {
+        if (!bone || !Array.isArray(bone.cubes) || !bone.cubes.length) continue;
+        if (boneVisibility && bone.name && boneVisibility[bone.name] === false) continue;
+        const applyBone = buildBoneTransformFn(bone, boneMap);
+
+        for (const cube of bone.cubes) {
+          if (!cube || !Array.isArray(cube.origin) || !Array.isArray(cube.size)) continue;
+          const inf = Number(cube.inflate) || 0;
+          const x0 = cube.origin[0] - inf;
+          const y0 = cube.origin[1] - inf;
+          const z0 = cube.origin[2] - inf;
+          const w = cube.size[0];
+          const h = cube.size[1];
+          const d = cube.size[2];
+          if (w === 0 && h === 0 && d === 0) continue;
+          const x1 = cube.origin[0] + w + inf;
+          const y1 = cube.origin[1] + h + inf;
+          const z1 = cube.origin[2] + d + inf;
+
+          const rawVerts = [
+            [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+            [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
+          ];
+          const verts = rawVerts.map(v => {
+            let p = v;
+            if (cube.rotation) p = rotateAroundPivot(p, cube.pivot || bone.pivot || [0, 0, 0], cube.rotation);
+            return applyBone(p);
+          });
+          const proj = verts.map(project);
+          for (const pr of proj) {
+            if (pr.rx < minRx) minRx = pr.rx;
+            if (pr.rx > maxRx) maxRx = pr.rx;
+            if (pr.ry < minRy) minRy = pr.ry;
+            if (pr.ry > maxRy) maxRy = pr.ry;
+          }
+
+          for (const fd of FACE_DEFS) {
+            const [i0, i1, i2, i3] = fd.idx;
+            const pTL = verts[i0], pTR = verts[i1], pBL = verts[i3];
+            // Outward normal N = (BL - TL) x (TR - TL)
+            const dx1 = pBL[0] - pTL[0], dy1 = pBL[1] - pTL[1], dz1 = pBL[2] - pTL[2];
+            const dx2 = pTR[0] - pTL[0], dy2 = pTR[1] - pTL[1], dz2 = pTR[2] - pTL[2];
+            const nx = dy1 * dz2 - dz1 * dy2;
+            const ny = dz1 * dx2 - dx1 * dz2;
+            const nz = dx1 * dy2 - dy1 * dx2;
+            const nLen = Math.hypot(nx, ny, nz);
+            if (nLen < 1e-5) continue;
+
+            // Backface culling: outward normal must point toward camera (-viewDir)
+            const facing = -(nx * viewDir[0] + ny * viewDir[1] + nz * viewDir[2]) / nLen;
+            if (facing <= 0.005) continue;
+
+            const uvInfo = resolveCubeFaceUV(cube, fd.name, w, h, d);
+            if (!uvInfo || Math.abs(uvInfo.us) < 1e-4 || Math.abs(uvInfo.vs) < 1e-4) continue;
+
+            const texBuf = (matTexMap && (matTexMap[uvInfo.mat] || matTexMap[fd.name] || matTexMap["*"])) || fallbackTex;
+            if (!texBuf) continue;
+
+            // Vanilla Minecraft inventory directional lighting
+            const nyn = ny / nLen;
+            const nxn = nx / nLen;
+            const nzn = nz / nLen;
+            let lightMul = 0.80;
+            if (nyn > 0.65) lightMul = 1.00;         // Top: 100%
+            else if (nyn < -0.65) lightMul = 0.50;   // Bottom: 50%
+            else if (Math.abs(nzn) >= Math.abs(nxn)) lightMul = 0.80; // Front/North: 80%
+            else lightMul = 0.60;                    // Side/West: 60%
+
+            quads.push({
+              pts: [proj[i0], proj[i1], proj[i2], proj[i3]],
+              uvInfo,
+              texBuf,
+              lightMul,
+            });
+          }
+        }
+      }
+
+      if (!quads.length || !Number.isFinite(minRx)) return null;
+
+      const pad = Math.max(4, Math.round(size * 0.07));
+      const spanX = Math.max(0.1, maxRx - minRx);
+      const spanY = Math.max(0.1, maxRy - minRy);
+      const scale = (size - pad * 2) / Math.max(spanX, spanY);
+      const cx = (minRx + maxRx) * 0.5;
+      const cy = (minRy + maxRy) * 0.5;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      const imgData = ctx.createImageData(size, size);
+      const outRGBA = imgData.data;
+      const zBuf = new Float32Array(size * size);
+      zBuf.fill(Infinity);
+
+      for (const q of quads) {
+        const tb = q.texBuf;
+        const scaleU = tb.w / geo.textureWidth;
+        const scaleV = tb.h / geo.textureHeight;
+
+        const u0 = q.uvInfo.u * scaleU;
+        const v0 = q.uvInfo.v * scaleV;
+        const u1 = (q.uvInfo.u + q.uvInfo.us) * scaleU;
+        const v1 = (q.uvInfo.v + q.uvInfo.vs) * scaleV;
+
+        // 4 UV corners in [TL, TR, BR, BL] order + uv_rotation support
+        let uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        const steps = (((Math.round((q.uvInfo.rot || 0) / 90)) % 4) + 4) % 4;
+        if (steps > 0) {
+          uvs = [uvs[(4 - steps) % 4], uvs[(5 - steps) % 4], uvs[(6 - steps) % 4], uvs[(7 - steps) % 4]];
+        }
+
+        const sv = q.pts.map((pr, idx) => ({
+          x: size * 0.5 + (pr.rx - cx) * scale,
+          y: size * 0.5 - (pr.ry - cy) * scale,
+          z: pr.depth,
+          u: uvs[idx][0],
+          v: uvs[idx][1],
+        }));
+
+        rasterizeTexturedTri(outRGBA, zBuf, size, sv[0], sv[1], sv[2], tb, q.lightMul);
+        rasterizeTexturedTri(outRGBA, zBuf, size, sv[0], sv[2], sv[3], tb, q.lightMul);
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+      return canvas;
+    }
+
+    // Built-in standard cube / slab / stairs geometries (rendered through the same HD Z-Buffer!)
+    const STD_CUBE_GEO = {
+      identifier: "builtin.cube",
+      textureWidth: 16,
+      textureHeight: 16,
+      bones: [{
+        name: "root",
+        pivot: [0, 0, 0],
+        cubes: [{
+          origin: [-8, 0, -8],
+          size: [16, 16, 16],
+          uv: {
+            north: { uv: [0, 0], uv_size: [16, 16], material_instance: "left" },
+            south: { uv: [0, 0], uv_size: [16, 16], material_instance: "left" },
+            east:  { uv: [0, 0], uv_size: [16, 16], material_instance: "right" },
+            west:  { uv: [0, 0], uv_size: [16, 16], material_instance: "right" },
+            up:    { uv: [0, 0], uv_size: [16, 16], material_instance: "top" },
+            down:  { uv: [0, 0], uv_size: [16, 16], material_instance: "top" },
+          },
+        }],
+      }],
+    };
+
+    const STD_SLAB_GEO = {
+      identifier: "builtin.slab",
+      textureWidth: 16,
+      textureHeight: 16,
+      bones: [{
+        name: "root",
+        pivot: [0, 0, 0],
+        cubes: [{
+          origin: [-8, 0, -8],
+          size: [16, 8, 16],
+          uv: {
+            north: { uv: [0, 8], uv_size: [16, 8], material_instance: "left" },
+            south: { uv: [0, 8], uv_size: [16, 8], material_instance: "left" },
+            east:  { uv: [0, 8], uv_size: [16, 8], material_instance: "right" },
+            west:  { uv: [0, 8], uv_size: [16, 8], material_instance: "right" },
+            up:    { uv: [0, 0], uv_size: [16, 16], material_instance: "top" },
+            down:  { uv: [0, 0], uv_size: [16, 16], material_instance: "top" },
+          },
+        }],
+      }],
+    };
+
+    const STD_STAIRS_GEO = {
+      identifier: "builtin.stairs",
+      textureWidth: 16,
+      textureHeight: 16,
+      bones: [{
+        name: "root",
+        pivot: [0, 0, 0],
+        cubes: [
+          {
+            origin: [-8, 0, -8],
+            size: [16, 8, 16],
+            uv: {
+              north: { uv: [0, 8], uv_size: [16, 8], material_instance: "left" },
+              west:  { uv: [0, 8], uv_size: [16, 8], material_instance: "right" },
+              up:    { uv: [0, 0], uv_size: [16, 16], material_instance: "top" },
+            },
+          },
+          {
+            origin: [-8, 8, 0],
+            size: [16, 8, 8],
+            uv: {
+              north: { uv: [0, 0], uv_size: [16, 8], material_instance: "left" },
+              west:  { uv: [0, 0], uv_size: [8, 8], material_instance: "right" },
+              up:    { uv: [0, 8], uv_size: [16, 8], material_instance: "top" },
+            },
+          },
+        ],
+      }],
+    };
+
+    const STD_BUTTON_GEO = {
+      identifier: "builtin.button",
+      textureWidth: 16,
+      textureHeight: 16,
+      bones: [{
+        name: "root",
+        pivot: [0, 0, 0],
+        cubes: [{
+          origin: [-3, 5, -2],
+          size: [6, 3, 4],
+          uv: {
+            north: { uv: [5, 13], uv_size: [6, 3], material_instance: "left" },
+            west:  { uv: [6, 13], uv_size: [4, 3], material_instance: "right" },
+            up:    { uv: [5, 6],  uv_size: [6, 4], material_instance: "top" },
+          },
+        }],
+      }],
+    };
+
+    const STD_PRESSURE_PLATE_GEO = {
+      identifier: "builtin.pressure_plate",
+      textureWidth: 16,
+      textureHeight: 16,
+      bones: [{
+        name: "root",
+        pivot: [0, 0, 0],
+        cubes: [{
+          origin: [-7, 0, -7],
+          size: [14, 1.5, 14],
+          uv: {
+            north: { uv: [1, 14], uv_size: [14, 2], material_instance: "left" },
+            west:  { uv: [1, 14], uv_size: [14, 2], material_instance: "right" },
+            up:    { uv: [1, 1],  uv_size: [14, 14], material_instance: "top" },
+          },
+        }],
+      }],
+    };
+
+    const STD_FENCE_GEO = {
+      identifier: "builtin.fence",
+      textureWidth: 16,
+      textureHeight: 16,
+      bones: [{
+        name: "root",
+        pivot: [0, 0, 0],
+        cubes: [
+          { origin: [-8, 0, -2], size: [4, 16, 4], uv: { north: { uv: [6,0], uv_size: [4,16], material_instance: "left" }, west: { uv: [6,0], uv_size: [4,16], material_instance: "right" }, up: { uv: [6,6], uv_size: [4,4], material_instance: "top" } } },
+          { origin: [4, 0, -2],  size: [4, 16, 4], uv: { north: { uv: [6,0], uv_size: [4,16], material_instance: "left" }, west: { uv: [6,0], uv_size: [4,16], material_instance: "right" }, up: { uv: [6,6], uv_size: [4,4], material_instance: "top" } } },
+          { origin: [-4, 12, -1], size: [8, 3, 2], uv: { north: { uv: [4,1], uv_size: [8,3], material_instance: "left" }, west: { uv: [7,1], uv_size: [2,3], material_instance: "right" }, up: { uv: [4,7], uv_size: [8,2], material_instance: "top" } } },
+          { origin: [-4, 6, -1],  size: [8, 3, 2], uv: { north: { uv: [4,7], uv_size: [8,3], material_instance: "left" }, west: { uv: [7,7], uv_size: [2,3], material_instance: "right" }, up: { uv: [4,7], uv_size: [8,2], material_instance: "top" } } },
+        ],
+      }],
+    };
+
+    const STD_FENCE_GATE_GEO = {
+      identifier: "builtin.fence_gate",
+      textureWidth: 16,
+      textureHeight: 16,
+      bones: [{
+        name: "root",
+        pivot: [0, 0, 0],
+        cubes: [
+          { origin: [-8, 5, -1], size: [2, 11, 2], uv: { north: { uv: [0,0], uv_size: [2,11], material_instance: "left" }, west: { uv: [0,0], uv_size: [2,11], material_instance: "right" }, up: { uv: [0,7], uv_size: [2,2], material_instance: "top" } } },
+          { origin: [6, 5, -1],  size: [2, 11, 2], uv: { north: { uv: [14,0], uv_size: [2,11], material_instance: "left" }, west: { uv: [14,0], uv_size: [2,11], material_instance: "right" }, up: { uv: [14,7], uv_size: [2,2], material_instance: "top" } } },
+          { origin: [-6, 12, -1], size: [12, 3, 2], uv: { north: { uv: [2,1], uv_size: [12,3], material_instance: "left" }, west: { uv: [7,1], uv_size: [2,3], material_instance: "right" }, up: { uv: [2,7], uv_size: [12,2], material_instance: "top" } } },
+          { origin: [-6, 6, -1],  size: [12, 3, 2], uv: { north: { uv: [2,7], uv_size: [12,3], material_instance: "left" }, west: { uv: [7,7], uv_size: [2,3], material_instance: "right" }, up: { uv: [2,7], uv_size: [12,2], material_instance: "top" } } },
+          { origin: [-1, 9, -1],  size: [2, 3, 2],  uv: { north: { uv: [7,4], uv_size: [2,3], material_instance: "left" }, west: { uv: [7,4], uv_size: [2,3], material_instance: "right" }, up: { uv: [7,7], uv_size: [2,2], material_instance: "top" } } },
+        ],
+      }],
+    };
+
+    const STD_WALL_GEO = {
+      identifier: "builtin.wall",
+      textureWidth: 16,
+      textureHeight: 16,
+      bones: [{
+        name: "root",
+        pivot: [0, 0, 0],
+        cubes: [
+          { origin: [-4, 0, -4], size: [8, 16, 8], uv: { north: { uv: [4,0], uv_size: [8,16], material_instance: "left" }, west: { uv: [4,0], uv_size: [8,16], material_instance: "right" }, up: { uv: [4,4], uv_size: [8,8], material_instance: "top" } } },
+          { origin: [-8, 0, -3], size: [4, 13, 6], uv: { north: { uv: [0,3], uv_size: [4,13], material_instance: "left" }, west: { uv: [5,3], uv_size: [6,13], material_instance: "right" }, up: { uv: [0,5], uv_size: [4,6], material_instance: "top" } } },
+          { origin: [4, 0, -3],  size: [4, 13, 6], uv: { north: { uv: [12,3], uv_size: [4,13], material_instance: "left" }, west: { uv: [5,3], uv_size: [6,13], material_instance: "right" }, up: { uv: [12,5], uv_size: [4,6], material_instance: "top" } } },
+        ],
+      }],
+    };
+
+    const STD_GEOS = {
+      cube: STD_CUBE_GEO,
+      slab: STD_SLAB_GEO,
+      stairs: STD_STAIRS_GEO,
+      button: STD_BUTTON_GEO,
+      pressure_plate: STD_PRESSURE_PLATE_GEO,
+      fence: STD_FENCE_GEO,
+      fence_gate: STD_FENCE_GATE_GEO,
+      wall: STD_WALL_GEO,
+    };
+
+    function renderStdBlockZBuffer(topTex, leftTex, rightTex, shape, size = 128) {
+      const geo = STD_GEOS[shape] || STD_CUBE_GEO;
+      const mats = { top: topTex, left: leftTex || topTex, right: rightTex || leftTex || topTex, "*": leftTex || topTex };
+      return renderGeoZBufferCanvas(geo, mats, topTex, null, size);
+    }
+
+    async function canvasToPngData(canvas) {
+      const dataUrl = canvas.toDataURL("image/png");
+      const b64 = dataUrl.split(",")[1];
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return { bytes, dataUrl };
+    }
+
+    function sanitizeBridgePath(bid) {
+      const [ns, short] = bid.includes(":") ? bid.split(":") : ["custom", bid];
+      const cleanNs = ns.replace(/[^a-z0-9_]/gi, "_").toLowerCase();
+      const cleanShort = short.replace(/[^a-z0-9_]/gi, "_").toLowerCase();
+      return `textures/pl_jei_bridge/${cleanNs}/${cleanShort}`;
+    }
+
+    function detectVanillaVariant(bid, geomStr) {
+      const short = (String(bid || "").includes(":") ? String(bid).split(":")[1] : String(bid || "")).toLowerCase();
+      const gLow = String(geomStr || "").toLowerCase();
+      if (short.endsWith("_fence_gate") || gLow.includes("fence_gate")) return "fence_gate";
+      if (short.endsWith("_fence") || gLow.includes("fence")) return "fence";
+      if ((short.endsWith("_wall") && !short.includes("wallpaper")) || (gLow.includes("wall") && !gLow.includes("wallpaper"))) return "wall";
+      if (short.endsWith("_pressure_plate") || gLow.includes("pressure_plate")) return "pressure_plate";
+      if (short.endsWith("_button") || gLow.includes("button")) return "button";
+      if (short.endsWith("_slab") || short.endsWith("_slabs") || gLow.includes("slab")) return "slab";
+      if (short.endsWith("_stairs") || short.endsWith("_stair") || gLow.includes("stair")) return "stairs";
+      if (gLow.includes("full_block") || gLow.includes("unit_cube") || gLow.endsWith(".cube")) return "cube";
+      return null;
+    }
+
+    function detectBlockShape(bid, geomStr) {
+      return detectVanillaVariant(bid, geomStr) || "cube";
+    }
+
+    // =========================================================================
+    // 3. JSONC PARSER & BEDROCK ADD-ON EXTRACTOR
+    // =========================================================================
+    function parseJsonc(rawText) {
+      let out = "";
+      let inStr = false;
+      for (let i = 0; i < rawText.length; i++) {
+        const c = rawText[i];
+        if (inStr) {
+          out += c;
+          if (c === "\\" && i + 1 < rawText.length) { out += rawText[++i]; continue; }
+          if (c === '"') inStr = false;
+        } else {
+          if (c === '"') { inStr = true; out += c; }
+          else if (c === "/" && rawText[i + 1] === "/") { while (i < rawText.length && rawText[i] !== "\n") i++; }
+          else if (c === "/" && rawText[i + 1] === "*") { i += 2; while (i + 1 < rawText.length && !(rawText[i] === "*" && rawText[i + 1] === "/")) i++; i++; }
+          else out += c;
+        }
+      }
+      out = out.replace(/,\s*([}\]])/g, "$1");
+      return JSON.parse(out);
+    }
+
+    function normId(rawId) {
+      if (!rawId || typeof rawId !== "string") return null;
+      let s = rawId.trim();
+      if (!s) return null;
+      const parts = s.split(":");
+      if (parts.length === 3 && /^\d+$/.test(parts[2])) s = `${parts[0]}:${parts[1]}`;
+      if (s === "minecraft:planks" || s === "planks") return "#minecraft:planks";
+      if (!s.includes(":") && !s.startsWith("#")) s = `minecraft:${s}`;
+      return s;
+    }
+
+    function normTag(tag) {
+      let t = String(tag || "").trim();
+      if (!t) return null;
+      if (t.startsWith("#")) t = t.slice(1);
+      if (!t.includes(":")) t = `minecraft:${t}`;
+      return `#${t}`;
+    }
+
+    function parseIng(entry) {
+      if (Array.isArray(entry) && entry.length) return parseIng(entry[0]);
+      if (typeof entry === "string") return normId(entry);
+      if (entry && typeof entry === "object") {
+        if (entry.tag) return normTag(entry.tag);
+        if (entry.item) return normId(entry.item);
+      }
+      return null;
+    }
+
+    function parseResult(resObj) {
+      if (Array.isArray(resObj)) resObj = resObj[0] || null;
+      if (typeof resObj === "string") return { id: normId(resObj), count: 1 };
+      if (resObj && typeof resObj === "object") {
+        return { id: normId(resObj.item), count: Math.max(1, parseInt(resObj.count || 1, 10) || 1) };
+      }
+      return { id: null, count: 1 };
+    }
+
+    function extractTexPath(entry) {
+      if (typeof entry === "string") return entry.replace(/\.(png|tga|jpg|jpeg)$/i, "");
+      if (Array.isArray(entry) && entry.length) return extractTexPath(entry[0]);
+      if (entry && typeof entry === "object") {
+        const t = entry.textures || entry.path;
+        if (typeof t === "string") return extractTexPath(t);
+        if (Array.isArray(t) && t.length) return extractTexPath(t[0]);
+        if (t && typeof t === "object") return extractTexPath(t.path || Object.values(t)[0]);
+      }
+      return null;
+    }
+
+    function resolveMatKey(v, terrainMap) {
+      const tname = typeof v === "object" && v ? v.texture : (typeof v === "string" ? v : null);
+      if (!tname) return null;
+      if (terrainMap[tname]) return terrainMap[tname];
+      if (tname.startsWith("textures/")) return tname.replace(/\.(png|tga|jpg|jpeg)$/i, "");
+      return null;
+    }
+
+    function resolveAllMaterialPaths(matDict, terrainMap) {
+      const map = {};
+      if (!matDict || typeof matDict !== "object") return map;
+      for (const [k, v] of Object.entries(matDict)) {
+        const p = resolveMatKey(v, terrainMap);
+        if (p) map[k] = p;
+      }
+      return map;
+    }
+
+    function pickMaterialFaces(matDict, terrainMap) {
+      if (!matDict || typeof matDict !== "object") return null;
+      const getAny = (keys) => {
+        for (const k of keys) {
+          if (matDict[k]) {
+            const p = resolveMatKey(matDict[k], terrainMap);
+            if (p) return p;
+          }
+        }
+        for (const v of Object.values(matDict)) {
+          const p = resolveMatKey(v, terrainMap);
+          if (p) return p;
+        }
+        return null;
+      };
+      const top = getAny(["up", "*", "side", "north", "south", "east", "west", "front"]);
+      const left = getAny(["north", "front", "side", "south", "*", "east", "west", "up"]);
+      const right = getAny(["east", "west", "side", "south", "*", "north", "up"]);
+      if (!top && !left && !right) return null;
+      return { top: top || left || right, left: left || top || right, right: right || left || top };
+    }
+
+    function prettyStationName(rawTag) {
+      const clean = rawTag.includes(":") ? rawTag.split(":")[1] : rawTag;
+      return clean.replace(/^[a-z0-9]+_bf_/, "").split("_").filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+    }
+
+    function makeUuid() {
+      if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+        const r = (Math.random() * 16) | 0;
+        return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+      });
+    }
+
+    const STANDARD_TAGS = new Set(["crafting_table", "stonecutter", "furnace", "blast_furnace", "smoker", "campfire", "soul_campfire", "smithing_table", "brewing_stand", "cartography_table", "none"]);
+
+    // =========================================================================
+    // 4. APP STATE
+    // =========================================================================
+    const state = {
+      addons: [],       // { id, name, fileName, namespaces, recipes, textures, models, blockPlacers, blocksCount, itemsCount, geoCount, customModelsCount, kept2DCount, customStations, icons3D }
+      stations: {},     // rawTag -> { rawTag, displayName, blockId, count }
+      activeTab: "addons",
+      shapeFilter: "all",
+      render3D: true,
+      renderSize: 128,
+    };
+
+    async function flattenZipEntries(buffer, prefix = "") {
+      const rawEntries = readZipDirectory(buffer);
+      const flat = [];
+      for (const e of rawEntries) {
+        if (e.name.endsWith("/")) continue;
+        const low = e.name.toLowerCase();
+        if (low.endsWith(".mcpack") || low.endsWith(".zip")) {
+          try {
+            const subBytes = await readZipEntryBytes(e);
+            const subBuf = subBytes.buffer.slice(subBytes.byteOffset, subBytes.byteOffset + subBytes.byteLength);
+            const subFlat = await flattenZipEntries(subBuf, prefix + e.name.replace(/\.(mcpack|zip)$/i, "") + "/");
+            for (const sf of subFlat) flat.push(sf);
+          } catch {}
+        } else {
+          flat.push({ fullName: prefix + e.name, entry: e });
+        }
+      }
+      return flat;
+    }
+
+    async function scanAddonFile(file, onProgress) {
+      const buf = await file.arrayBuffer();
+      const entries = await flattenZipEntries(buf);
+      const decoder = new TextDecoder("utf-8");
+
+      const rpPngs = new Set();
+      const rpImageEntries = new Map();
+      const terrainMap = {};
+      const itemTexMap = {};
+      const blocksJsonFaces = {};
+      const geoRegistry = new Map();
+      const entityGeoTexMap = new Map();
+
+      const blockEntries = [];
+      const itemEntries = [];
+      const recipeEntries = [];
+      const metaEntries = [];
+      const modelEntries = [];
+      const clientEntityEntries = [];
+
+      for (const item of entries) {
+        const low = item.fullName.toLowerCase();
+        const imgMatch = low.match(/\.(png|tga|jpg|jpeg)$/);
+        if (imgMatch) {
+          const idx = low.indexOf("textures/");
+          if (idx !== -1) {
+            const cleanPath = item.fullName.slice(idx).replace(/\.(png|tga|jpg|jpeg)$/i, "");
+            rpPngs.add(cleanPath);
+            if (imgMatch[1] !== "tga" && !rpImageEntries.has(cleanPath)) {
+              rpImageEntries.set(cleanPath, { entry: item.entry, ext: imgMatch[1] });
+            }
+          }
+        } else if (low.endsWith("terrain_texture.json") || low.endsWith("item_texture.json") || low.endsWith("/blocks.json") || low === "blocks.json") {
+          metaEntries.push(item);
+        } else if (low.includes("/models/") && low.endsWith(".json")) {
+          modelEntries.push(item);
+        } else if ((low.includes("/entity/") || low.includes("/attachables/")) && low.endsWith(".json")) {
+          clientEntityEntries.push(item);
+        } else if (low.includes("/blocks/") && low.endsWith(".json")) {
+          blockEntries.push(item);
+        } else if (low.includes("/items/") && low.endsWith(".json")) {
+          itemEntries.push(item);
+        } else if (low.includes("/recipes/") && low.endsWith(".json")) {
+          recipeEntries.push(item);
+        }
+      }
+
+      const totalWork = Math.max(1, metaEntries.length + modelEntries.length + clientEntityEntries.length + blockEntries.length + itemEntries.length + recipeEntries.length);
+      let doneWork = 0;
+      const tickProgress = (label, maxPct = 65) => {
+        doneWork++;
+        if (doneWork % 25 === 0 || doneWork === totalWork) {
+          onProgress(label, Math.min(maxPct, Math.round((doneWork / totalWork) * maxPct)));
+        }
+      };
+
+      // Pass 1: Texture atlases
+      for (const m of metaEntries) {
+        try {
+          const d = parseJsonc(decoder.decode(await readZipEntryBytes(m.entry)));
+          const low = m.fullName.toLowerCase();
+          if (low.endsWith("terrain_texture.json") && d.texture_data) {
+            for (const [k, v] of Object.entries(d.texture_data)) { const tp = extractTexPath(v); if (tp) terrainMap[k] = tp; }
+          } else if (low.endsWith("item_texture.json") && d.texture_data) {
+            for (const [k, v] of Object.entries(d.texture_data)) { const tp = extractTexPath(v); if (tp) itemTexMap[k] = tp; }
+          } else if (low.endsWith("blocks.json")) {
+            for (const [k, v] of Object.entries(d)) {
+              if (v && typeof v === "object" && v.textures) {
+                const t = v.textures;
+                if (typeof t === "string") {
+                  blocksJsonFaces[k] = { top: t, left: t, right: t };
+                } else if (typeof t === "object") {
+                  const first = Object.values(t)[0];
+                  blocksJsonFaces[k] = {
+                    top: t.up || t.side || t.north || first,
+                    left: t.north || t.side || t.south || t.up || first,
+                    right: t.east || t.side || t.west || t.north || t.up || first,
+                  };
+                }
+              }
+            }
+          }
+        } catch {}
+        tickProgress(`Reading atlases (${file.name})...`);
+      }
+
+      // Pass 1B: Parse ALL models/ folder .geo.json files
+      for (const mf of modelEntries) {
+        try {
+          const d = parseJsonc(decoder.decode(await readZipEntryBytes(mf.entry)));
+          for (const g of parseGeoModelsFromJson(d)) {
+            geoRegistry.set(g.identifier, g);
+          }
+        } catch {}
+        tickProgress(`Parsing models/ folder (${geoRegistry.size} geos)...`);
+      }
+
+      // Pass 1C: Parse RP entity/ & attachables/
+      for (const ef of clientEntityEntries) {
+        try {
+          const d = parseJsonc(decoder.decode(await readZipEntryBytes(ef.entry)));
+          const ce = d["minecraft:client_entity"] || d["minecraft:attachable"];
+          const desc = ce && ce.description;
+          if (desc && desc.identifier && desc.geometry && desc.textures) {
+            const geoId = desc.geometry.default || Object.values(desc.geometry)[0];
+            const texRaw = desc.textures.default || Object.values(desc.textures)[0];
+            const texPath = extractTexPath(texRaw);
+            if (geoId && texPath) {
+              entityGeoTexMap.set(desc.identifier, { geoId, texPath });
+            }
+          }
+        } catch {}
+        tickProgress(`Scanning entity models (${file.name})...`);
+      }
+
+      const verifyTex = (tp) => {
+        if (!tp) return null;
+        if (rpPngs.has(tp)) return tp;
+        if (tp.startsWith("textures/blocks/") || tp.startsWith("textures/items/")) return tp;
+        return null;
+      };
+
+      const textures = {};
+      const models = {};
+      const blockPlacers = {};
+      const blockRenderSpecs = {};
+      const item2DSpriteSet = new Set();
+      const itemFormTexMap = {}; // blockId or itemId -> 2D item texture path
+      const nsCounts = {};
+      const blockSet = new Set();
+      const itemSet = new Set();
+
+      // Pass 2: Blocks
+      for (const b of blockEntries) {
+        try {
+          const d = parseJsonc(decoder.decode(await readZipEntryBytes(b.entry)));
+          const blk = d["minecraft:block"];
+          const bid = blk && blk.description && blk.description.identifier;
+          if (bid && bid.includes(":")) {
+            blockSet.add(bid);
+            const ns = bid.split(":")[0];
+            if (ns !== "minecraft") nsCounts[ns] = (nsCounts[ns] || 0) + 1;
+            const comps = blk.components || {};
+            const iv = comps["minecraft:item_visual"];
+            const firstStateMap = extractFirstBlockState(blk);
+
+            // Pick matching first-state permutation(s) if block has multiple states
+            const firstStatePerms = [];
+            if (Array.isArray(blk.permutations)) {
+              for (const perm of blk.permutations) {
+                if (perm && perm.components && evalMolangConditionForFirstState(perm.condition, firstStateMap)) {
+                  firstStatePerms.push(perm);
+                }
+              }
+            }
+
+            let geomObj = (iv && iv.geometry) || comps["minecraft:geometry"];
+            let rawBoneVis = null;
+            let geomId = null;
+            if (typeof geomObj === "string") geomId = geomObj;
+            else if (geomObj && typeof geomObj === "object") {
+              geomId = geomObj.identifier || null;
+              rawBoneVis = geomObj.bone_visibility || null;
+            }
+            // Apply first-state permutation geometry override if no item_visual is explicitly set
+            if (!(iv && iv.geometry)) {
+              for (const perm of firstStatePerms) {
+                const pg = perm.components["minecraft:geometry"];
+                if (pg) {
+                  geomId = typeof pg === "object" ? (pg.identifier || geomId) : pg;
+                  if (typeof pg === "object" && pg.bone_visibility) rawBoneVis = pg.bone_visibility;
+                }
+              }
+              if (!geomId && Array.isArray(blk.permutations)) {
+                for (const perm of blk.permutations) {
+                  const pg = perm.components && perm.components["minecraft:geometry"];
+                  if (pg) {
+                    geomId = typeof pg === "object" ? pg.identifier : pg;
+                    if (typeof pg === "object" && pg.bone_visibility) rawBoneVis = pg.bone_visibility;
+                    if (geomId) break;
+                  }
+                }
+              }
+            }
+            const boneVisibility = resolveFirstStateBoneVisibility(rawBoneVis, firstStateMap);
+            if (geomId) models[bid] = String(geomId).includes("full_block") ? "Full Cube Block" : String(geomId);
+
+            let matDict = null;
+            if (iv && iv.material_instances) matDict = iv.material_instances;
+            else {
+              matDict = comps["minecraft:material_instances"] ? { ...comps["minecraft:material_instances"] } : null;
+              for (const perm of firstStatePerms) {
+                if (perm.components["minecraft:material_instances"]) {
+                  matDict = { ...(matDict || {}), ...perm.components["minecraft:material_instances"] };
+                }
+              }
+              if (!matDict && Array.isArray(blk.permutations)) {
+                for (const perm of blk.permutations) {
+                  if (perm.components && perm.components["minecraft:material_instances"]) {
+                    matDict = perm.components["minecraft:material_instances"];
+                    break;
+                  }
+                }
+              }
+            }
+
+            let faces = matDict ? pickMaterialFaces(matDict, terrainMap) : null;
+            const matPaths = matDict ? resolveAllMaterialPaths(matDict, terrainMap) : {};
+
+            if (!faces && blocksJsonFaces[bid]) {
+              const bf = blocksJsonFaces[bid];
+              faces = {
+                top: terrainMap[bf.top] || bf.top,
+                left: terrainMap[bf.left] || bf.left,
+                right: terrainMap[bf.right] || bf.right,
+              };
+            }
+            const short = bid.split(":")[1];
+            if (!faces && terrainMap[bid]) faces = { top: terrainMap[bid], left: terrainMap[bid], right: terrainMap[bid] };
+            if (!faces && terrainMap[short]) faces = { top: terrainMap[short], left: terrainMap[short], right: terrainMap[short] };
+
+            if (faces) {
+              const vTop = verifyTex(faces.top);
+              const vLeft = verifyTex(faces.left) || vTop;
+              const vRight = verifyTex(faces.right) || vLeft || vTop;
+              const primary = vLeft || vTop || vRight;
+              if (primary) {
+                textures[bid] = primary;
+                const vanillaVariant = detectVanillaVariant(bid, geomId);
+                blockRenderSpecs[bid] = {
+                  top: vTop || primary,
+                  left: vLeft || primary,
+                  right: vRight || primary,
+                  shape: vanillaVariant || "cube",
+                  vanillaVariant,
+                  geoId: (!vanillaVariant && geomId && !String(geomId).includes("full_block")) ? geomId : null,
+                  boneVisibility,
+                  matPaths,
+                };
+              }
+            }
+          }
+        } catch {}
+        tickProgress(`Scanning blocks (${file.name})...`);
+      }
+
+      // Pass 3: Items
+      for (const it of itemEntries) {
+        try {
+          const d = parseJsonc(decoder.decode(await readZipEntryBytes(it.entry)));
+          const obj = d["minecraft:item"];
+          const iid = obj && obj.description && obj.description.identifier;
+          if (iid && iid.includes(":")) {
+            itemSet.add(iid);
+            const ns = iid.split(":")[0];
+            if (ns !== "minecraft") nsCounts[ns] = (nsCounts[ns] || 0) + 1;
+            const comps = obj.components || {};
+            const bp = comps["minecraft:block_placer"];
+            if (bp && bp.block) blockPlacers[iid] = bp.block;
+
+            const icon = comps["minecraft:icon"];
+            let iconName = null;
+            if (typeof icon === "string") iconName = icon;
+            else if (icon && typeof icon === "object") iconName = icon.texture || (icon.textures && icon.textures.default) || null;
+            let tex = null;
+            if (iconName) tex = verifyTex(itemTexMap[iconName]) || verifyTex(terrainMap[iconName]);
+            if (!tex && itemTexMap[iid]) tex = verifyTex(itemTexMap[iid]);
+            const short = iid.split(":")[1];
+            if (!tex && itemTexMap[short]) tex = verifyTex(itemTexMap[short]);
+            const hasExplicitItemIcon = Boolean(
+              tex && (
+                tex.toLowerCase().includes("textures/items/") ||
+                (iconName && itemTexMap[iconName]) ||
+                itemTexMap[iid] ||
+                itemTexMap[short]
+              )
+            );
+            if (hasExplicitItemIcon) {
+              item2DSpriteSet.add(iid);
+              itemFormTexMap[iid] = tex;
+              if (blockPlacers[iid]) {
+                item2DSpriteSet.add(blockPlacers[iid]);
+                itemFormTexMap[blockPlacers[iid]] = tex;
+              }
+            }
+            if (!tex && blockPlacers[iid] && textures[blockPlacers[iid]]) tex = textures[blockPlacers[iid]];
+            if (tex) textures[iid] = tex;
+          }
+        } catch {}
+        tickProgress(`Scanning items (${file.name})...`);
+      }
+
+      // Pass 4: Recipes
+      const recipes = [];
+      const seenSigs = new Set();
+      const customStations = {};
+
+      for (const rf of recipeEntries) {
+        try {
+          const d = parseJsonc(decoder.decode(await readZipEntryBytes(rf.entry)));
+          const recs = [];
+
+          if (d["minecraft:recipe_shaped"]) {
+            const r = d["minecraft:recipe_shaped"];
+            const tags = Array.isArray(r.tags) ? r.tags : [];
+            if (!(tags.length === 1 && tags[0] === "none")) {
+              const { id: outId, count } = parseResult(r.result);
+              const pat = r.pattern;
+              const keyRaw = r.key || {};
+              const key = {};
+              for (const [k, v] of Object.entries(keyRaw)) {
+                const ing = parseIng(v);
+                if (ing) key[k] = ing;
+              }
+              if (outId && Array.isArray(pat) && pat.length && Object.keys(key).length) {
+                const rec = { type: "crafting", shaped: true, pattern: pat, key, output: outId, count };
+                const customTag = tags.find(t => !STANDARD_TAGS.has(t));
+                if (customTag) {
+                  rec._rawStation = customTag;
+                  rec.station = prettyStationName(customTag);
+                  customStations[customTag] = (customStations[customTag] || 0) + 1;
+                }
+                recs.push(rec);
+              }
+            }
+          } else if (d["minecraft:recipe_shapeless"]) {
+            const r = d["minecraft:recipe_shapeless"];
+            const tags = Array.isArray(r.tags) ? r.tags : [];
+            if (!(tags.length === 1 && tags[0] === "none")) {
+              const { id: outId, count } = parseResult(r.result);
+              const ings = [];
+              for (const io of (r.ingredients || [])) {
+                const ing = parseIng(io);
+                if (ing) {
+                  const c = (io && typeof io === "object" && io.count) ? Math.min(9, parseInt(io.count, 10) || 1) : 1;
+                  for (let k = 0; k < c; k++) ings.push(ing);
+                }
+              }
+              if (outId && ings.length) {
+                if (tags.includes("stonecutter")) {
+                  recs.push({ type: "stonecutting", input: ings[0], output: outId, count });
+                } else {
+                  const rec = { type: "crafting", shaped: false, ingredients: ings, output: outId, count };
+                  const customTag = tags.find(t => !STANDARD_TAGS.has(t));
+                  if (customTag) {
+                    rec._rawStation = customTag;
+                    rec.station = prettyStationName(customTag);
+                    customStations[customTag] = (customStations[customTag] || 0) + 1;
+                  }
+                  recs.push(rec);
+                }
+              }
+            }
+          } else if (d["minecraft:recipe_furnace"]) {
+            const r = d["minecraft:recipe_furnace"];
+            const inp = parseIng(r.input);
+            const { id: outId } = parseResult(r.output);
+            if (inp && outId) recs.push({ type: "smelting", input: inp, output: outId, count: 1 });
+          } else if (d["minecraft:recipe_smithing_transform"]) {
+            const r = d["minecraft:recipe_smithing_transform"];
+            const base = parseIng(r.base);
+            const addition = parseIng(r.addition);
+            const template = parseIng(r.template);
+            const { id: outId } = parseResult(r.result);
+            if (base && addition && outId) {
+              const rec = { type: "smithing", base, addition, output: outId, count: 1 };
+              if (template) rec.template = template;
+              recs.push(rec);
+            }
+          }
+
+          for (const rec of recs) {
+            const sig = `${rec.type}|${rec.station || ""}|${rec.output}|${rec.count}|${rec.shaped ? "S" : "U"}|${JSON.stringify(rec.pattern || "")}|${JSON.stringify(rec.key || "")}|${JSON.stringify(rec.ingredients || "")}|${rec.input || ""}|${rec.base || ""}|${rec.addition || ""}|${rec.template || ""}`;
+            if (!seenSigs.has(sig)) { seenSigs.add(sig); recipes.push(rec); }
+          }
+        } catch {}
+        tickProgress(`Extracting recipes (${file.name})...`);
+      }
+
+      // Pass 5: HD Z-Buffer 3D Rendering (with Vanilla 2D Auto-Skip for plants/doors/etc.)
+      const icons3D = {};
+      let customModelsCount = 0;
+      let kept2DCount = 0;
+      const renderSize = state.renderSize || 128;
+
+      const decodedCache = new Map();
+      const loadTexBuf = async (texPath) => {
+        if (!texPath || !rpImageEntries.has(texPath)) return null;
+        if (decodedCache.has(texPath)) return decodedCache.get(texPath);
+        try {
+          const info = rpImageEntries.get(texPath);
+          const bytes = await readZipEntryBytes(info.entry);
+          const tb = await decodeTexBufferFromBytes(bytes, info.ext);
+          decodedCache.set(texPath, tb);
+          return tb;
+        } catch {
+          decodedCache.set(texPath, null);
+          return null;
+        }
+      };
+
+      const renderQueue = [];
+      const queuedIds = new Set();
+
+      for (const [bid, spec] of Object.entries(blockRenderSpecs)) {
+        const short = bid.split(":")[1];
+        const explicitItem2D = itemFormTexMap[bid] || verifyTex(itemTexMap[bid]) || verifyTex(itemTexMap[short]) || verifyTex(itemTexMap[short + "_item"]);
+        const geo = spec.geoId ? geoRegistry.get(spec.geoId) : null;
+        if (explicitItem2D || shouldStayVanilla2D(bid, spec.geoId, geo, item2DSpriteSet)) {
+          kept2DCount++;
+          if (explicitItem2D) textures[bid] = explicitItem2D;
+          continue;
+        }
+        const hasAnyTex = rpImageEntries.has(spec.top) || rpImageEntries.has(spec.left) || rpImageEntries.has(spec.right)
+          || Object.values(spec.matPaths || {}).some(p => rpImageEntries.has(p));
+        if (hasAnyTex) {
+          renderQueue.push({ id: bid, kind: "block", spec });
+          queuedIds.add(bid);
+        }
+      }
+
+      for (const [eid, info] of entityGeoTexMap.entries()) {
+        if (queuedIds.has(eid)) continue;
+        const geo = geoRegistry.get(info.geoId);
+        if (geo && rpImageEntries.has(info.texPath)) {
+          if (shouldStayVanilla2D(eid, info.geoId, geo, item2DSpriteSet)) continue;
+          const usedInAddon = itemSet.has(eid) || blockSet.has(eid) || recipes.some(r => r.output === eid);
+          if (usedInAddon) {
+            renderQueue.push({ id: eid, kind: "entity", geoId: info.geoId, texPath: info.texPath });
+            queuedIds.add(eid);
+          }
+        }
+      }
+
+      for (let i = 0; i < renderQueue.length; i++) {
+        const task = renderQueue[i];
+        try {
+          let canvas = null;
+          let shape = "cube";
+
+          if (task.kind === "entity") {
+            const geo = geoRegistry.get(task.geoId);
+            const tb = await loadTexBuf(task.texPath);
+            if (geo && tb) {
+              canvas = renderGeoZBufferCanvas(geo, { "*": tb }, tb, null, renderSize);
+              if (canvas) { shape = "model"; customModelsCount++; }
+            }
+          } else {
+            const spec = task.spec;
+            const geo = spec.geoId ? geoRegistry.get(spec.geoId) : null;
+            if (geo) {
+              const matTexMap = {};
+              for (const [mk, mp] of Object.entries(spec.matPaths || {})) {
+                const tb = await loadTexBuf(mp);
+                if (tb) matTexMap[mk] = tb;
+              }
+              const fallbackTex = matTexMap["*"] || await loadTexBuf(spec.left) || await loadTexBuf(spec.top) || await loadTexBuf(spec.right);
+              if (fallbackTex) {
+                canvas = renderGeoZBufferCanvas(geo, matTexMap, fallbackTex, spec.boneVisibility, renderSize);
+                if (canvas) { shape = "model"; customModelsCount++; }
+              }
+            }
+            if (!canvas) {
+              const topTex = await loadTexBuf(spec.top);
+              const leftTex = await loadTexBuf(spec.left);
+              const rightTex = await loadTexBuf(spec.right);
+              const primaryTex = topTex || leftTex || rightTex;
+              if (primaryTex) {
+                shape = spec.shape;
+                canvas = renderStdBlockZBuffer(topTex || primaryTex, leftTex || primaryTex, rightTex || leftTex || primaryTex, shape, renderSize);
+              }
+            }
+          }
+
+          if (canvas) {
+            const { bytes, dataUrl } = await canvasToPngData(canvas);
+            icons3D[task.id] = {
+              rpPath: sanitizeBridgePath(task.id),
+              bytes,
+              dataUrl,
+              shape,
+              geoId: task.kind === "entity" ? task.geoId : (task.spec.geoId || null),
+            };
+          }
+        } catch {}
+
+        if (i % 8 === 0 || i === renderQueue.length - 1) {
+          const pct = 65 + Math.round(((i + 1) / Math.max(1, renderQueue.length)) * 35);
+          onProgress(`Rendering HD ${renderSize}×${renderSize} 3D models (${i + 1}/${renderQueue.length})...`, pct);
+          // Yield to UI thread so progress bar stays responsive on large packs
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+
+      const namespaces = Object.entries(nsCounts).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+      const cleanName = file.name.replace(/\.(mcaddon|mcpack|zip)$/i, "").replace(/\(addon\)/ig, "").replace(/[_]+/g, " ").trim();
+
+      for (const [rawTag, cnt] of Object.entries(customStations)) {
+        if (!state.stations[rawTag]) {
+          let guessedBlock = "";
+          if (blockSet.has(rawTag)) guessedBlock = rawTag;
+          else {
+            const short = (rawTag.includes(":") ? rawTag.split(":")[1] : rawTag).toLowerCase();
+            for (const b of blockSet) {
+              if (b.toLowerCase().includes("table") && (b.toLowerCase().includes(short.split("_")[0]) || short.includes("table"))) {
+                guessedBlock = b;
+                break;
+              }
+            }
+          }
+          state.stations[rawTag] = {
+            rawTag,
+            displayName: prettyStationName(rawTag),
+            blockId: guessedBlock || "minecraft:crafting_table",
+            count: cnt,
+          };
+        } else {
+          state.stations[rawTag].count += cnt;
+        }
+      }
+
+      return {
+        id: makeUuid(),
+        name: cleanName || "Custom Add-On",
+        fileName: file.name,
+        namespaces: namespaces.length ? namespaces : ["custom"],
+        recipes,
+        textures,
+        models,
+        blockPlacers,
+        icons3D,
+        item2DSpriteSet,
+        blocksCount: blockSet.size,
+        itemsCount: itemSet.size,
+        geoCount: geoRegistry.size,
+        customModelsCount,
+        kept2DCount,
+        customStations,
+      };
+    }
+
+    // =========================================================================
+    // 5. BRIDGE PACK GENERATOR (.mcaddon with 3D RP / .mcpack / .zip / JSON)
+    // =========================================================================
+    function buildBridgePayload(use3D) {
+      const recipes = [];
+      const textures = {};
+      const models = {};
+      const blockPlacers = {};
+      const stations = {};
+      const addonMeta = [];
+      const icons3DMap = {};
+
+      for (const st of Object.values(state.stations)) {
+        if (st.displayName && st.blockId) {
+          stations[st.displayName] = st.blockId;
+        }
+      }
+
+      for (const a of state.addons) {
+        addonMeta.push({ namespace: a.namespaces[0] || "custom", namespaces: a.namespaces, displayName: a.name, recipesCount: a.recipes.length, blocksCount: a.blocksCount || 0, itemsCount: a.itemsCount || 0 });
+        Object.assign(textures, a.textures);
+        Object.assign(models, a.models);
+        Object.assign(blockPlacers, a.blockPlacers);
+
+        if (use3D && a.icons3D) {
+          for (const [bid, icon] of Object.entries(a.icons3D)) {
+            textures[bid] = icon.rpPath;
+            icons3DMap[icon.rpPath] = { bytes: icon.bytes, bid };
+          }
+          for (const [iid, targetBlk] of Object.entries(a.blockPlacers || {})) {
+            if (a.icons3D[targetBlk] && !(a.item2DSpriteSet && a.item2DSpriteSet.has(iid))) {
+              textures[iid] = a.icons3D[targetBlk].rpPath;
+            }
+          }
+        }
+
+        for (const r of a.recipes) {
+          const copy = { ...r };
+          if (copy._rawStation && state.stations[copy._rawStation]) {
+            copy.station = state.stations[copy._rawStation].displayName;
+          }
+          delete copy._rawStation;
+          recipes.push(copy);
+        }
+      }
+      return { addonMeta, recipes, textures, models, blockPlacers, stations, icons3DMap };
+    }
+
+    function generateBridgeScript(bridgeName, payload, has3D) {
+      const chunks = [];
+      const MAX_CHUNK = 1450;
+
+      for (const meta of payload.addonMeta) {
+        chunks.push({ namespace: meta.namespace, namespaces: meta.namespaces, displayName: meta.displayName, recipesCount: meta.recipesCount, blocksCount: meta.blocksCount, itemsCount: meta.itemsCount });
+      }
+      if (Object.keys(payload.stations).length > 0) {
+        chunks.push({ stations: payload.stations });
+      }
+
+      function chunkMap(fieldName, obj) {
+        let cur = {};
+        let curLen = 20;
+        for (const [k, v] of Object.entries(obj)) {
+          const pieceLen = JSON.stringify(k).length + JSON.stringify(v).length + 3;
+          if (curLen + pieceLen > MAX_CHUNK && Object.keys(cur).length > 0) {
+            chunks.push({ [fieldName]: cur });
+            cur = {};
+            curLen = 20;
+          }
+          cur[k] = v;
+          curLen += pieceLen;
+        }
+        if (Object.keys(cur).length > 0) chunks.push({ [fieldName]: cur });
+      }
+
+      chunkMap("textures", payload.textures);
+      chunkMap("models", payload.models);
+      chunkMap("blockPlacers", payload.blockPlacers);
+
+      let curRecs = [];
+      let curLen = 20;
+      for (const r of payload.recipes) {
+        const sLen = JSON.stringify(r).length + 2;
+        if (curLen + sLen > MAX_CHUNK && curRecs.length > 0) {
+          chunks.push({ recipes: curRecs });
+          curRecs = [];
+          curLen = 20;
+        }
+        curRecs.push(r);
+        curLen += sLen;
+      }
+      if (curRecs.length > 0) chunks.push({ recipes: curRecs });
+
+      const iconCount = Object.keys(payload.icons3DMap || {}).length;
+      return `/**
+ * ${bridgeName} — Auto-generated Phantom's JEI Bridge Pack
+ * Registers ${payload.recipes.length} recipes, ${Object.keys(payload.textures).length} texture paths${has3D ? `, and ${iconCount} HD 3D model/block icons` : ""} into Phantom's JEI.
+ */
+import { world, system } from "@minecraft/server";
+
+const CHUNKS = ${JSON.stringify(chunks)};
+
+let _registered = false;
+function registerAllChunks() {
+  if (_registered) return;
+  _registered = true;
+  let idx = 0;
+  const BATCH_PER_TICK = 12;
+  const id = system.runInterval(() => {
+    const end = Math.min(idx + BATCH_PER_TICK, CHUNKS.length);
+    for (; idx < end; idx++) {
+      try {
+        system.sendScriptEvent("pl:jei_register", JSON.stringify(CHUNKS[idx]));
+      } catch {}
+    }
+    if (idx >= CHUNKS.length) {
+      system.clearRun(id);
+    }
+  }, 1);
+}
+
+try {
+  if (world.afterEvents && world.afterEvents.worldLoad) {
+    world.afterEvents.worldLoad.subscribe(() => {
+      system.runTimeout(registerAllChunks, 10);
+    });
+  } else {
+    system.runTimeout(registerAllChunks, 20);
+  }
+} catch {
+  system.runTimeout(registerAllChunks, 20);
+}
+`;
+    }
+
+    function downloadBridgePack(requestedExt) {
+      if (!state.addons.length) return;
+      const bridgeName = (document.getElementById("bridgeNameInput").value || "Phantoms JEI Bridge").trim();
+      const safeFile = bridgeName.replace(/[^a-z0-9\-_]+/gi, "_").replace(/^_+|_+$/g, "") || "PhantomsJEI_Bridge";
+      const payload = buildBridgePayload(state.render3D);
+      const iconEntries = Object.entries(payload.icons3DMap || {});
+      const include3DRP = state.render3D && iconEntries.length > 0;
+
+      const bpHeaderUuid = makeUuid();
+      const bpModUuid = makeUuid();
+      const rpHeaderUuid = makeUuid();
+      const rpModUuid = makeUuid();
+
+      const bpDeps = [{ module_name: "@minecraft/server", version: "2.0.0" }];
+      if (include3DRP) {
+        bpDeps.push({ uuid: rpHeaderUuid, version: [1, 0, 0] });
+      }
+
+      const bpManifest = {
+        format_version: 2,
+        header: {
+          name: bridgeName,
+          description: `Phantom's JEI Bridge (${state.addons.length} add-on${state.addons.length === 1 ? "" : "s"}, ${payload.recipes.length} recipes${include3DRP ? `, ${iconEntries.length} HD 3D icons` : ""}).`,
+          uuid: bpHeaderUuid,
+          version: [1, 0, 0],
+          min_engine_version: [1, 21, 50],
+        },
+        modules: [
+          {
+            description: "JEI Bridge Registration Script",
+            type: "script",
+            language: "javascript",
+            entry: "scripts/main.js",
+            uuid: bpModUuid,
+            version: [1, 0, 0],
+          },
+        ],
+        dependencies: bpDeps,
+      };
+
+      const mainJs = generateBridgeScript(bridgeName, payload, include3DRP);
+      const zipFiles = [];
+
+      if (include3DRP) {
+        const rpManifest = {
+          format_version: 2,
+          header: {
+            name: `${bridgeName} (3D Models)`,
+            description: `${iconEntries.length} HD vanilla-style 3D custom model & block icons for Phantom's JEI.`,
+            uuid: rpHeaderUuid,
+            version: [1, 0, 0],
+            min_engine_version: [1, 21, 50],
+          },
+          modules: [
+            {
+              description: "JEI HD 3D Model & Block Icons",
+              type: "resources",
+              uuid: rpModUuid,
+              version: [1, 0, 0],
+            },
+          ],
+        };
+
+        zipFiles.push({ name: "Bridge_BP/manifest.json", content: JSON.stringify(bpManifest, null, 2) });
+        zipFiles.push({ name: "Bridge_BP/scripts/main.js", content: mainJs });
+        zipFiles.push({ name: "Bridge_RP/manifest.json", content: JSON.stringify(rpManifest, null, 2) });
+
+        const texList = [];
+        for (const [rpPath, info] of iconEntries) {
+          texList.push(rpPath);
+          zipFiles.push({ name: `Bridge_RP/${rpPath}.png`, content: info.bytes });
+        }
+        zipFiles.push({ name: "Bridge_RP/textures/textures_list.json", content: JSON.stringify(texList, null, 2) });
+      } else {
+        zipFiles.push({ name: "manifest.json", content: JSON.stringify(bpManifest, null, 2) });
+        zipFiles.push({ name: "scripts/main.js", content: mainJs });
+      }
+
+      const ext = requestedExt === "zip" ? "zip" : (include3DRP ? "mcaddon" : "mcpack");
+      const blob = buildZipBlob(zipFiles);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${safeFile}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Downloaded ${safeFile}.${ext} (${(blob.size / 1024).toFixed(1)} KB${include3DRP ? `, ${iconEntries.length} HD 3D icons` : ""})!`);
+    }
+
+    function copyJsonCode() {
+      if (!state.addons.length) return;
+      const payload = buildBridgePayload(state.render3D);
+      const text = JSON.stringify({
+        recipes: payload.recipes,
+        textures: payload.textures,
+        models: payload.models,
+      });
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(`Copied compact JSON (${(text.length / 1024).toFixed(1)} KB) to clipboard!`))
+          .catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast("Copied compact JSON to clipboard!"); }
+      catch { showToast("Copy failed — use Download instead."); }
+      ta.remove();
+    }
+
+    // =========================================================================
+    // 6. SAMPLE PREVIEW GENERATOR (HD 128x128 Z-Buffer .geo.json models + blocks)
+    // =========================================================================
+    function makeProceduralTexBuf(baseHex, accentHex, patternType) {
+      const c = document.createElement("canvas");
+      c.width = 16;
+      c.height = 16;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 16, 16);
+      ctx.fillStyle = accentHex;
+      if (patternType === "planks") {
+        for (let y = 0; y < 16; y += 4) ctx.fillRect(0, y, 16, 1);
+        ctx.fillRect(7, 0, 1, 4); ctx.fillRect(12, 4, 1, 4);
+        ctx.fillRect(4, 8, 1, 4); ctx.fillRect(10, 12, 1, 4);
+      } else if (patternType === "ore") {
+        const spots = [[3,3],[4,3],[10,4],[11,5],[6,9],[7,9],[7,10],[12,11],[3,12]];
+        for (const [x, y] of spots) ctx.fillRect(x, y, 2, 2);
+      } else if (patternType === "bricks") {
+        for (let y = 0; y < 16; y += 4) ctx.fillRect(0, y, 16, 1);
+        for (let x = 0; x < 16; x += 8) {
+          ctx.fillRect(x, 0, 1, 4); ctx.fillRect((x + 4) % 16, 4, 1, 4);
+          ctx.fillRect(x, 8, 1, 4); ctx.fillRect((x + 4) % 16, 12, 1, 4);
+        }
+      } else {
+        for (let i = 0; i < 28; i++) {
+          ctx.fillRect((i * 7 + 3) % 15, (i * 11 + 5) % 15, 2, 2);
+        }
+      }
+      return extractTexBuffer(c);
+    }
+
+    async function loadSamplePreview() {
+      const icons3D = {};
+      const textures = {};
+      const models = {};
+      const size = state.renderSize || 128;
+
+      const birchWood = makeProceduralTexBuf("#e2cb98", "#b89b62", "planks");
+      const tableGeo = {
+        identifier: "geometry.cc.birch_table",
+        textureWidth: 16,
+        textureHeight: 16,
+        bones: [{
+          name: "root",
+          pivot: [0, 0, 0],
+          cubes: [
+            { origin: [-8, 13, -8], size: [16, 3, 16], uv: { north: { uv: [0,0], uv_size: [16,3] }, south: { uv: [0,0], uv_size: [16,3] }, east: { uv: [0,0], uv_size: [16,3] }, west: { uv: [0,0], uv_size: [16,3] }, up: { uv: [0,0], uv_size: [16,16] }, down: { uv: [0,0], uv_size: [16,16] } } },
+            { origin: [-7, 0, -7], size: [2, 13, 2], uv: { north: { uv: [0,0], uv_size: [2,13] }, south: { uv: [0,0], uv_size: [2,13] }, east: { uv: [0,0], uv_size: [2,13] }, west: { uv: [0,0], uv_size: [2,13] }, up: { uv: [0,0], uv_size: [2,2] } } },
+            { origin: [5, 0, -7], size: [2, 13, 2], uv: { north: { uv: [0,0], uv_size: [2,13] }, south: { uv: [0,0], uv_size: [2,13] }, east: { uv: [0,0], uv_size: [2,13] }, west: { uv: [0,0], uv_size: [2,13] }, up: { uv: [0,0], uv_size: [2,2] } } },
+            { origin: [-7, 0, 5], size: [2, 13, 2], uv: { north: { uv: [0,0], uv_size: [2,13] }, south: { uv: [0,0], uv_size: [2,13] }, east: { uv: [0,0], uv_size: [2,13] }, west: { uv: [0,0], uv_size: [2,13] }, up: { uv: [0,0], uv_size: [2,2] } } },
+            { origin: [5, 0, 5], size: [2, 13, 2], uv: { north: { uv: [0,0], uv_size: [2,13] }, south: { uv: [0,0], uv_size: [2,13] }, east: { uv: [0,0], uv_size: [2,13] }, west: { uv: [0,0], uv_size: [2,13] }, up: { uv: [0,0], uv_size: [2,2] } } },
+          ],
+        }],
+      };
+
+      const acaciaWood = makeProceduralTexBuf("#b45309", "#78350f", "planks");
+      const cushion = makeProceduralTexBuf("#dc2626", "#991b1b", "cobble");
+      const chairGeo = {
+        identifier: "geometry.loth_bf_armchair",
+        textureWidth: 16,
+        textureHeight: 16,
+        bones: [{
+          name: "bb_main",
+          pivot: [0, 0, 0],
+          cubes: [
+            { origin: [-6, 0, -6], size: [2, 6, 2], uv: { north: { uv: [0,0], uv_size: [2,6], material_instance: "wood" }, west: { uv: [0,0], uv_size: [2,6], material_instance: "wood" }, up: { uv: [0,0], uv_size: [2,2], material_instance: "wood" } } },
+            { origin: [4, 0, -6], size: [2, 6, 2], uv: { north: { uv: [0,0], uv_size: [2,6], material_instance: "wood" }, west: { uv: [0,0], uv_size: [2,6], material_instance: "wood" }, up: { uv: [0,0], uv_size: [2,2], material_instance: "wood" } } },
+            { origin: [-6, 0, 4], size: [2, 16, 2], uv: { north: { uv: [0,0], uv_size: [2,16], material_instance: "wood" }, west: { uv: [0,0], uv_size: [2,16], material_instance: "wood" }, up: { uv: [0,0], uv_size: [2,2], material_instance: "wood" } } },
+            { origin: [4, 0, 4], size: [2, 16, 2], uv: { north: { uv: [0,0], uv_size: [2,16], material_instance: "wood" }, west: { uv: [0,0], uv_size: [2,16], material_instance: "wood" }, up: { uv: [0,0], uv_size: [2,2], material_instance: "wood" } } },
+            { origin: [-6, 5, -6], size: [12, 3, 12], uv: { north: { uv: [0,0], uv_size: [12,3], material_instance: "cushion" }, west: { uv: [0,0], uv_size: [12,3], material_instance: "cushion" }, up: { uv: [0,0], uv_size: [12,12], material_instance: "cushion" } } },
+            { origin: [-6, 8, 4], size: [12, 10, 2], uv: { north: { uv: [0,0], uv_size: [12,10], material_instance: "cushion" }, west: { uv: [0,0], uv_size: [2,10], material_instance: "cushion" }, up: { uv: [0,0], uv_size: [12,2], material_instance: "cushion" } } },
+            { origin: [5, 8, -6], size: [2, 3, 12], uv: { north: { uv: [0,0], uv_size: [2,3], material_instance: "wood" }, west: { uv: [0,0], uv_size: [12,3], material_instance: "wood" }, up: { uv: [0,0], uv_size: [2,12], material_instance: "wood" } } },
+            { origin: [-7, 8, -6], size: [2, 3, 12], uv: { north: { uv: [0,0], uv_size: [2,3], material_instance: "wood" }, west: { uv: [0,0], uv_size: [12,3], material_instance: "wood" }, up: { uv: [0,0], uv_size: [2,12], material_instance: "wood" } } },
+          ],
+        }],
+      };
+
+      const customSamples = [
+        { bid: "cc:birch_table", geo: tableGeo, mats: { "*": birchWood } },
+        { bid: "loth_bf:acacia_armchair", geo: chairGeo, mats: { wood: acaciaWood, cushion, "*": acaciaWood } },
+      ];
+      for (const cs of customSamples) {
+        const canvas = renderGeoZBufferCanvas(cs.geo, cs.mats, cs.mats["*"], null, size);
+        if (canvas) {
+          const { bytes, dataUrl } = await canvasToPngData(canvas);
+          const rpPath = sanitizeBridgePath(cs.bid);
+          icons3D[cs.bid] = { rpPath, bytes, dataUrl, shape: "model", geoId: cs.geo.identifier };
+          textures[cs.bid] = rpPath;
+          models[cs.bid] = cs.geo.identifier;
+        }
+      }
+
+      const blockSamples = [
+        { bid: "cc:umbral_end_stone", shape: "cube", top: ["#4c3a69", "#7e5bef", "cobble"], side: ["#3b2c54", "#6d28d9", "cobble"] },
+        { bid: "cc:cobbled_umbral_end_stone_slab", shape: "slab", top: ["#4c3a69", "#9333ea", "cobble"], side: ["#3b2c54", "#7e22ce", "cobble"] },
+        { bid: "cc:cobbled_umbral_stairs", shape: "stairs", top: ["#4c3a69", "#9333ea", "bricks"], side: ["#3b2c54", "#7e22ce", "bricks"] },
+        { bid: "cc:birch_fence", shape: "fence", top: ["#e2cb98", "#b89b62", "planks"], side: ["#e2cb98", "#b89b62", "planks"] },
+        { bid: "cc:umbral_brick_wall", shape: "wall", top: ["#4c3a69", "#9333ea", "bricks"], side: ["#3b2c54", "#7e22ce", "bricks"] },
+        { bid: "cc:ruby_ore", shape: "cube", top: ["#64748b", "#ef4444", "ore"], side: ["#64748b", "#ef4444", "ore"] },
+      ];
+      for (const def of blockSamples) {
+        const topTex = makeProceduralTexBuf(def.top[0], def.top[1], def.top[2]);
+        const sideTex = makeProceduralTexBuf(def.side[0], def.side[1], def.side[2]);
+        const canvas = renderStdBlockZBuffer(topTex, sideTex, sideTex, def.shape, size);
+        const { bytes, dataUrl } = await canvasToPngData(canvas);
+        const rpPath = sanitizeBridgePath(def.bid);
+        icons3D[def.bid] = { rpPath, bytes, dataUrl, shape: def.shape, geoId: null };
+        textures[def.bid] = rpPath;
+        models[def.bid] = def.shape === "cube" ? "Full Cube Block" : `geometry.cc.${def.shape}`;
+      }
+
+      state.addons = [
+        {
+          id: makeUuid(),
+          name: "Core Craft & Furniture (Sample)",
+          fileName: "sample_modpack.mcaddon",
+          namespaces: ["cc", "loth_bf"],
+          blocksCount: 657,
+          itemsCount: 654,
+          geoCount: 2,
+          customModelsCount: 2,
+          kept2DCount: 48,
+          customStations: { "cc:furniture_table": 2 },
+          textures,
+          models,
+          icons3D,
+          item2DSpriteSet: new Set(),
+          blockPlacers: { "cc:birch_table": "cc:birch_table" },
+          recipes: [
+            { type: "crafting", shaped: true, pattern: ["SSS", "X X"], key: { S: "minecraft:birch_slab", X: "minecraft:stick" }, output: "cc:birch_table", count: 1, _rawStation: "cc:furniture_table", station: "Furniture Table" },
+            { type: "crafting", shaped: true, pattern: ["W  ", "WWW", "X X"], key: { W: "minecraft:red_wool", X: "minecraft:acacia_planks" }, output: "loth_bf:acacia_armchair", count: 1, _rawStation: "cc:furniture_table", station: "Furniture Table" },
+            { type: "stonecutting", input: "cc:umbral_end_stone", output: "cc:cobbled_umbral_end_stone_slab", count: 2 },
+            { type: "stonecutting", input: "cc:umbral_end_stone", output: "cc:cobbled_umbral_stairs", count: 1 },
+          ],
+        },
+      ];
+      state.stations = {
+        "cc:furniture_table": { rawTag: "cc:furniture_table", displayName: "Furniture Table", blockId: "cc:furniture_table", count: 2 },
+      };
+      renderAll();
+      switchTab("preview3d");
+      showToast(`Loaded HD ${size}×${size} Z-Buffer sample (custom .geo models + blocks)!`);
+    }
+
+    // =========================================================================
+    // 7. UI RENDERING & EVENT HANDLERS
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 3800);
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function updateExportLabels() {
+      const lbl = document.getElementById("btnDownloadLabel");
+      const badge = document.getElementById("modeBadge");
+      const hint = document.getElementById("exportHintText");
+      if (state.render3D) {
+        lbl.textContent = "Download .mcaddon Bridge (3D)";
+        badge.textContent = "BP + RP (.mcaddon)";
+        badge.className = "text-[11px] font-semibold px-2.5 py-1 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30";
+        hint.innerHTML = `Exports a single <span class="mono text-emerald-300">.mcaddon</span> (Bridge BP + Bridge RP) that registers recipes via <span class="mono text-emerald-300">pl:jei_register</span> and displays crisp HD ${state.renderSize}×${state.renderSize} 3D models &amp; blocks right inside <strong class="text-slate-200">Phantom's JEI</strong>.`;
+      } else {
+        lbl.textContent = "Download .mcpack Bridge";
+        badge.textContent = "BP Only (.mcpack)";
+        badge.className = "text-[11px] font-semibold px-2.5 py-1 rounded-md bg-slate-700/60 text-slate-300 border border-slate-600";
+        hint.innerHTML = `Exports a lightweight Behavior Pack (<span class="mono text-emerald-300">.mcpack</span>) with 0 image files that registers recipes &amp; flat texture references via <span class="mono text-emerald-300">pl:jei_register</span>.`;
+      }
+    }
+
+    function renderAll() {
+      const totalAddons = state.addons.length;
+      let totalRecipes = 0;
+      let totalGeos = 0;
+      const icon3DKeys = new Set();
+      for (const a of state.addons) {
+        totalRecipes += a.recipes.length;
+        totalGeos += a.geoCount || 0;
+        for (const k of Object.keys(a.icons3D || {})) icon3DKeys.add(k);
+      }
+      const stationList = Object.values(state.stations);
+
+      document.getElementById("kpiAddons").textContent = totalAddons;
+      document.getElementById("kpiRecipes").textContent = totalRecipes.toLocaleString();
+      document.getElementById("kpiTextures").textContent = totalGeos.toLocaleString();
+      document.getElementById("kpi3D").textContent = icon3DKeys.size.toLocaleString();
+      document.getElementById("kpiStations").textContent = stationList.length;
+
+      document.getElementById("tabAddonCount").textContent = totalAddons;
+      document.getElementById("tab3DCount").textContent = icon3DKeys.size;
+      document.getElementById("tabStationCount").textContent = stationList.length;
+      document.getElementById("tabRecipeCount").textContent = totalRecipes;
+
+      const hasData = totalAddons > 0;
+      document.getElementById("btnDownloadMcpack").disabled = !hasData;
+      document.getElementById("btnDownloadZip").disabled = !hasData;
+      document.getElementById("btnCopyJson").disabled = !hasData;
+      document.getElementById("btnClearAll").disabled = !hasData;
+
+      updateExportLabels();
+      renderAddonsList();
+      render3DPreviewGrid();
+      renderStationsList();
+      renderRecipesPreview();
+    }
+
+    function renderAddonsList() {
+      const wrap = document.getElementById("addonsList");
+      if (!state.addons.length) {
+        wrap.innerHTML = `<div class="text-center py-8 text-sm text-slate-400">No add-ons scanned yet. Drop a <span class="mono text-slate-300">.mcaddon</span> or click <strong class="text-slate-200">Load Sample</strong> to preview HD 3D model rendering.</div>`;
+        return;
+      }
+      wrap.innerHTML = state.addons.map(a => `
+        <div class="ore-slot rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-sm text-white truncate">${esc(a.name)}</span>
+              ${a.namespaces.map(ns => `<span class="mono text-xs px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">@${esc(ns)}</span>`).join("")}
+            </div>
+            <div class="text-xs text-slate-400 flex flex-wrap gap-x-3 gap-y-1">
+              <span><strong class="text-emerald-300">${a.recipes.length}</strong> recipes</span>
+              <span><strong class="text-purple-300">${a.customModelsCount || 0}</strong> custom 3D models (${a.geoCount || 0} geos)</span>
+              <span><strong class="text-sky-300">${Object.keys(a.icons3D || {}).length}</strong> 3D icons</span>
+              <span><strong class="text-amber-300">${a.kept2DCount || 0}</strong> kept 2D (plants/doors)</span>
+              <span><strong class="text-slate-200">${a.blocksCount}</strong> blocks</span>
+            </div>
+          </div>
+          <button data-remove-addon="${esc(a.id)}" type="button" class="btn-secondary text-xs px-2.5 py-1.5 rounded-md text-rose-300 hover:text-rose-200 shrink-0 self-start sm:self-center">Remove</button>
+        </div>
+      `).join("");
+
+      wrap.querySelectorAll("[data-remove-addon]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-remove-addon");
+          state.addons = state.addons.filter(a => a.id !== id);
+          rebuildStationsFromAddons();
+          renderAll();
+        });
+      });
+    }
+
+    function render3DPreviewGrid() {
+      const wrap = document.getElementById("preview3dGrid");
+      const q = (document.getElementById("preview3dSearchInput").value || "").trim().toLowerCase();
+      const filter = state.shapeFilter;
+      const items = [];
+      for (const a of state.addons) {
+        for (const [bid, info] of Object.entries(a.icons3D || {})) {
+          if (filter === "model" && info.shape !== "model") continue;
+          if (filter === "block" && info.shape === "model") continue;
+          if (q && !bid.toLowerCase().includes(q) && !info.shape.includes(q) && !(info.geoId || "").toLowerCase().includes(q)) continue;
+          items.push({ bid, ...info });
+          if (items.length >= 120) break;
+        }
+        if (items.length >= 120) break;
+      }
+      if (!items.length) {
+        wrap.innerHTML = `<div class="col-span-full text-center py-8 text-sm text-slate-400">${state.addons.length ? "No 3D models or blocks match your filter." : "Drop an add-on or click <strong class=\"text-slate-200\">Load Sample</strong> to see rendered HD 3D custom models &amp; blocks."}</div>`;
+        return;
+      }
+      wrap.innerHTML = items.map(it => {
+        const isModel = it.shape === "model";
+        const badgeCls = isModel
+          ? "bg-purple-500/20 text-purple-300 border-purple-500/35"
+          : "bg-sky-500/15 text-sky-300 border-sky-500/25";
+        const badgeTxt = isModel ? "3D MODEL" : it.shape;
+        return `
+          <div class="ore-slot rounded-lg p-2.5 flex flex-col items-center text-center gap-1.5">
+            <div class="w-16 h-16 rounded-md bg-slate-900/90 border border-slate-700/80 flex items-center justify-center">
+              <img src="${it.dataUrl}" alt="${esc(it.bid)}" class="w-14 h-14 pixelated" />
+            </div>
+            <div class="mono text-[11px] text-slate-200 truncate w-full" title="${esc(it.bid)}${it.geoId ? ` (${esc(it.geoId)})` : ""}">${esc(it.bid.split(":")[1] || it.bid)}</div>
+            <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded border ${badgeCls}">${esc(badgeTxt)}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function rebuildStationsFromAddons() {
+      const kept = {};
+      for (const a of state.addons) {
+        for (const [rawTag, cnt] of Object.entries(a.customStations || {})) {
+          if (state.stations[rawTag]) {
+            if (!kept[rawTag]) kept[rawTag] = { ...state.stations[rawTag], count: 0 };
+            kept[rawTag].count += cnt;
+          }
+        }
+      }
+      state.stations = kept;
+    }
+
+    function renderStationsList() {
+      const wrap = document.getElementById("stationsList");
+      const list = Object.values(state.stations);
+      if (!list.length) {
+        wrap.innerHTML = `<div class="text-center py-6 text-sm text-slate-400">No custom crafting stations detected yet.</div>`;
+        return;
+      }
+      wrap.innerHTML = list.map(st => `
+        <div class="ore-slot rounded-lg p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+          <div>
+            <div class="text-xs text-slate-400">Recipe Tag (${st.count} recipes)</div>
+            <div class="mono text-xs sm:text-sm text-amber-300 font-semibold break-all">${esc(st.rawTag)}</div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Display Name in JEI</label>
+            <input data-st-name="${esc(st.rawTag)}" type="text" value="${esc(st.displayName)}" class="w-full bg-slate-900/80 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">3D Station Block ID</label>
+            <input data-st-block="${esc(st.rawTag)}" type="text" value="${esc(st.blockId)}" class="w-full mono bg-slate-900/80 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-emerald-300 focus:outline-none focus:border-emerald-400" />
+          </div>
+        </div>
+      `).join("");
+
+      wrap.querySelectorAll("[data-st-name]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const k = inp.getAttribute("data-st-name");
+          if (state.stations[k]) state.stations[k].displayName = inp.value;
+        });
+      });
+      wrap.querySelectorAll("[data-st-block]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const k = inp.getAttribute("data-st-block");
+          if (state.stations[k]) state.stations[k].blockId = inp.value;
+        });
+      });
+    }
+
+    function renderRecipesPreview() {
+      const wrap = document.getElementById("recipesPreviewList");
+      const q = (document.getElementById("recipeSearchInput").value || "").trim().toLowerCase();
+      const typeFilter = document.getElementById("recipeTypeFilter").value;
+
+      const all = [];
+      for (const a of state.addons) {
+        for (const r of a.recipes) {
+          if (typeFilter !== "all" && r.type !== typeFilter) continue;
+          const stName = (r._rawStation && state.stations[r._rawStation]) ? state.stations[r._rawStation].displayName : (r.station || r.type);
+          if (q) {
+            const hay = `${r.output} ${stName} ${JSON.stringify(r.key || "")} ${JSON.stringify(r.ingredients || "")} ${r.input || ""}`.toLowerCase();
+            if (!hay.includes(q)) continue;
+          }
+          all.push({ r, stName });
+          if (all.length >= 120) break;
+        }
+        if (all.length >= 120) break;
+      }
+
+      if (!all.length) {
+        wrap.innerHTML = `<div class="text-center py-6 text-sm text-slate-400">${state.addons.length ? "No recipes match your filter." : "Drop an add-on to inspect extracted recipes."}</div>`;
+        return;
+      }
+
+      wrap.innerHTML = all.map(({ r, stName }) => {
+        const ings = r.shaped
+          ? Object.values(r.key || {}).join(", ")
+          : (r.ingredients ? r.ingredients.join(", ") : (r.input || `${r.base || ""} + ${r.addition || ""}`));
+        return `
+          <div class="ore-slot rounded-lg px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="mono text-xs sm:text-sm font-semibold text-white truncate">${esc(r.output)}</span>
+                <span class="text-xs font-bold text-emerald-400">×${r.count || 1}</span>
+                <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700">${esc(stName)}</span>
+              </div>
+              <div class="mono text-[11px] text-slate-400 truncate mt-0.5">Inputs: ${esc(ings)}</div>
+            </div>
+            <span class="text-[11px] uppercase tracking-wider text-slate-500 shrink-0">${esc(r.type)}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function switchTab(target) {
+      state.activeTab = target;
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        const active = b.getAttribute("data-tab") === target;
+        b.classList.toggle("border-emerald-400", active);
+        b.classList.toggle("text-emerald-300", active);
+        b.classList.toggle("bg-slate-800/60", active);
+        b.classList.toggle("border-transparent", !active);
+        b.classList.toggle("text-slate-400", !active);
+      });
+      document.querySelectorAll(".tab-panel").forEach(p => {
+        p.classList.toggle("hidden", p.id !== `panel-${target}`);
+      });
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      const progWrap = document.getElementById("scanProgressWrap");
+      const statusEl = document.getElementById("scanStatusText");
+      const pctEl = document.getElementById("scanPctText");
+      const barEl = document.getElementById("scanBar");
+      progWrap.classList.remove("hidden");
+
+      let added = 0;
+      let total3D = 0;
+      let totalCustomModels = 0;
+      let total2D = 0;
+      for (const file of files) {
+        try {
+          statusEl.textContent = `Opening ${file.name}...`;
+          pctEl.textContent = "5%";
+          barEl.style.width = "5%";
+          const result = await scanAddonFile(file, (label, pct) => {
+            statusEl.textContent = label;
+            pctEl.textContent = `${pct}%`;
+            barEl.style.width = `${pct}%`;
+          });
+          state.addons.push(result);
+          total3D += Object.keys(result.icons3D || {}).length;
+          totalCustomModels += result.customModelsCount || 0;
+          total2D += result.kept2DCount || 0;
+          added++;
+        } catch (err) {
+          showToast(`Could not read ${file.name}: ${err.message || err}`);
+        }
+      }
+
+      progWrap.classList.add("hidden");
+      renderAll();
+      if (added > 0) {
+        if (total3D > 0) switchTab("preview3d");
+        showToast(`Rendered ${totalCustomModels} custom 3D models & ${total3D} HD icons (${total2D} plants/doors kept 2D)!`);
+      }
+    }
+
+    // Wire events
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+
+    dropZone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => { handleFiles(e.target.files); fileInput.value = ""; });
+    dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drop-active"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drop-active"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("drop-active");
+      handleFiles(e.dataTransfer.files);
+    });
+
+    document.getElementById("toggle3DBlocks").addEventListener("change", (e) => {
+      state.render3D = e.target.checked;
+      updateExportLabels();
+    });
+
+    document.getElementById("renderResSelect").addEventListener("change", (e) => {
+      state.renderSize = parseInt(e.target.value, 10) || 128;
+      updateExportLabels();
+      showToast(`Render quality set to ${state.renderSize}×${state.renderSize} — drop an add-on or reload sample to apply.`);
+    });
+
+    document.getElementById("btnDownloadMcpack").addEventListener("click", () => downloadBridgePack("auto"));
+    document.getElementById("btnDownloadZip").addEventListener("click", () => downloadBridgePack("zip"));
+    document.getElementById("btnCopyJson").addEventListener("click", copyJsonCode);
+    document.getElementById("btnLoadDemo").addEventListener("click", loadSamplePreview);
+    document.getElementById("btnClearAll").addEventListener("click", () => {
+      state.addons = [];
+      state.stations = {};
+      renderAll();
+      showToast("Cleared all add-ons.");
+    });
+
+    document.getElementById("preview3dSearchInput").addEventListener("input", render3DPreviewGrid);
+    document.getElementById("recipeSearchInput").addEventListener("input", renderRecipesPreview);
+    document.getElementById("recipeTypeFilter").addEventListener("change", renderRecipesPreview);
+
+    document.querySelectorAll(".shape-filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.shapeFilter = btn.getAttribute("data-shape-filter");
+        document.querySelectorAll(".shape-filter-btn").forEach(b => {
+          const active = b.getAttribute("data-shape-filter") === state.shapeFilter;
+          b.className = active
+            ? "shape-filter-btn text-xs px-2.5 py-1 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold"
+            : "shape-filter-btn text-xs px-2.5 py-1 rounded-md bg-slate-800 text-slate-400 border border-slate-700 hover:text-slate-200 font-semibold";
+        });
+        render3DPreviewGrid();
+      });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
