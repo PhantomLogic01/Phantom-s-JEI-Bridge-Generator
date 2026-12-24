@@ -116,7 +116,7 @@
     </section>
 
     <!-- KPI Summary Strip -->
-    <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
       <div class="ore-panel rounded-xl p-3.5">
         <div class="text-xs text-slate-400">Loaded Add-Ons</div>
         <div id="kpiAddons" class="text-xl sm:text-2xl font-extrabold text-white mt-0.5">0</div>
@@ -126,6 +126,10 @@
         <div id="kpiRecipes" class="text-xl sm:text-2xl font-extrabold text-emerald-400 mt-0.5">0</div>
       </div>
       <div class="ore-panel rounded-xl p-3.5">
+        <div class="text-xs text-slate-400">Loot &amp; Trades</div>
+        <div id="kpiLootTrades" class="text-xl sm:text-2xl font-extrabold text-pink-400 mt-0.5">0</div>
+      </div>
+      <div class="ore-panel rounded-xl p-3.5">
         <div class="text-xs text-slate-400">Geo Models Found</div>
         <div id="kpiTextures" class="text-xl sm:text-2xl font-extrabold text-purple-400 mt-0.5">0</div>
       </div>
@@ -133,7 +137,7 @@
         <div class="text-xs text-slate-400">3D Rendered Icons</div>
         <div id="kpi3D" class="text-xl sm:text-2xl font-extrabold text-sky-400 mt-0.5">0</div>
       </div>
-      <div class="ore-panel rounded-xl p-3.5 col-span-2 sm:col-span-1">
+      <div class="ore-panel rounded-xl p-3.5">
         <div class="text-xs text-slate-400">Custom Stations</div>
         <div id="kpiStations" class="text-xl sm:text-2xl font-extrabold text-amber-400 mt-0.5">0</div>
       </div>
@@ -153,7 +157,17 @@
           </button>
           <button id="btnDownloadZip" type="button" class="btn-secondary text-xs sm:text-sm px-3.5 py-2.5 rounded-lg" disabled>Download .zip</button>
           <button id="btnCopyJson" type="button" class="btn-secondary text-xs sm:text-sm px-3.5 py-2.5 rounded-lg" disabled>Copy JSON Code</button>
+          <button id="btnAddMorePacks" type="button" class="btn-secondary text-xs sm:text-sm px-3.5 py-2.5 rounded-lg text-emerald-300 border-emerald-500/40">+ Add Packs (Merge)</button>
         </div>
+      </div>
+
+      <!-- Multi-Pack Merge Mode Status Bar -->
+      <div id="mergeModeBar" class="ore-slot rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span id="mergeModeBadge" class="px-2 py-0.5 rounded font-semibold bg-slate-700/70 text-slate-300 border border-slate-600">Multi-Pack Merge Ready</span>
+          <span id="mergeModeText" class="text-slate-400">Drop multiple add-ons at once or click <strong class="text-emerald-300">+ Add Packs</strong> to merge them into one combined Bridge Pack.</span>
+        </div>
+        <span class="text-[11px] text-pink-300/90 font-medium">Auto-parses Recipes, Loot Tables &amp; Custom Trades</span>
       </div>
 
       <!-- 3D Isometric Toggle + Quality Selector -->
@@ -186,6 +200,7 @@
         <button data-tab="preview3d" class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 shrink-0">3D Models &amp; Blocks (<span id="tab3DCount">0</span>)</button>
         <button data-tab="stations" class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 shrink-0">Custom Stations (<span id="tabStationCount">0</span>)</button>
         <button data-tab="recipes" class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 shrink-0">Recipe Preview (<span id="tabRecipeCount">0</span>)</button>
+        <button data-tab="loottrades" class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 shrink-0">Loot &amp; Trades (<span id="tabLootTradeCount">0</span>)</button>
       </div>
 
       <!-- Tab: Add-Ons -->
@@ -215,6 +230,17 @@
         <p class="text-xs text-slate-400">Detected non-vanilla crafting table tags. Customize how each station's name and 3D block icon appear in Phantom's JEI.</p>
         <div id="stationsList" class="space-y-2.5">
           <div class="text-center py-6 text-sm text-slate-400">No custom crafting stations detected yet.</div>
+        </div>
+      </div>
+
+      <!-- Tab: Loot Tables & Custom Trades -->
+      <div id="panel-loottrades" class="tab-panel hidden p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="text-xs text-slate-400">Auto-extracted from <span class="mono text-pink-300">loot_tables/</span> and <span class="mono text-emerald-300">trading/</span> inside your Behavior Packs.</div>
+          <input id="lootTradeSearchInput" type="text" placeholder="Filter loot drops or custom trades..." class="sm:w-64 ore-slot rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-pink-400" />
+        </div>
+        <div id="lootTradesList" class="space-y-2 max-h-[26rem] overflow-y-auto pr-1">
+          <div class="text-center py-8 text-sm text-slate-400">No loot tables or custom trades extracted yet.</div>
         </div>
       </div>
 
@@ -1260,6 +1286,8 @@
       const metaEntries = [];
       const modelEntries = [];
       const clientEntityEntries = [];
+      const lootEntries = [];
+      const tradeEntries = [];
 
       for (const item of entries) {
         const low = item.fullName.toLowerCase();
@@ -1285,6 +1313,10 @@
           itemEntries.push(item);
         } else if (low.includes("/recipes/") && low.endsWith(".json")) {
           recipeEntries.push(item);
+        } else if (low.includes("/loot_tables/") && low.endsWith(".json")) {
+          lootEntries.push(item);
+        } else if (low.includes("/trading/") && low.endsWith(".json")) {
+          tradeEntries.push(item);
         }
       }
 
@@ -1762,12 +1794,140 @@
         }
       }
 
+      // Pass 7: Auto-Parse Loot Tables (loot_tables/*.json)
+      const lootDrops = [];
+      const seenLootKeys = new Set();
+      const prettifyFileLabel = (fullPath, folderMarker) => {
+        const low = fullPath.toLowerCase();
+        const idx = low.indexOf(folderMarker);
+        const rel = idx >= 0 ? fullPath.slice(idx + folderMarker.length) : fullPath;
+        const base = rel.replace(/\.json$/i, "").replace(/^(entities|chests|blocks|gameplay|equipment|economy_trades)\//i, "");
+        return base.replace(/[\/]+/g, " ").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()).trim() || "Custom Drop";
+      };
+
+      for (const le of lootEntries) {
+        try {
+          const d = parseJsonc(decoder.decode(await readZipEntryBytes(le.entry)));
+          const pools = Array.isArray(d && d.pools) ? d.pools : [];
+          if (!pools.length) continue;
+          const srcLabel = prettifyFileLabel(le.fullName, "/loot_tables/");
+          const isChest = le.fullName.toLowerCase().includes("/chests/");
+          const sourceName = isChest && !srcLabel.toLowerCase().includes("chest") ? `${srcLabel} Chest` : srcLabel;
+
+          for (const pool of pools) {
+            const entriesArr = Array.isArray(pool && pool.entries) ? pool.entries : [];
+            const totalWeight = entriesArr.reduce((acc, e) => acc + (typeof e.weight === "number" ? Math.max(0, e.weight) : 1), 0) || 1;
+            for (const entry of entriesArr) {
+              if (!entry || entry.type !== "item" || !entry.name) continue;
+              const outId = normId(entry.name);
+              if (!outId) continue;
+              const w = typeof entry.weight === "number" ? Math.max(0, entry.weight) : 1;
+              const pct = Math.max(1, Math.min(100, Math.round((w / totalWeight) * 100)));
+              let qtyRange = "1";
+              let minCount = 1;
+              if (Array.isArray(entry.functions)) {
+                for (const fn of entry.functions) {
+                  if (fn && fn.function === "set_count" && fn.count !== undefined) {
+                    if (typeof fn.count === "number") {
+                      minCount = Math.max(1, Math.round(fn.count));
+                      qtyRange = String(minCount);
+                    } else if (fn.count && typeof fn.count === "object") {
+                      const mn = Math.max(0, Math.round(fn.count.min ?? 1));
+                      const mx = Math.max(mn, Math.round(fn.count.max ?? mn));
+                      minCount = Math.max(1, mn);
+                      qtyRange = mn === mx ? String(mn) : `${mn}-${mx}`;
+                    }
+                  }
+                }
+              }
+              const dedupKey = `${sourceName}|${outId}|${qtyRange}`;
+              if (seenLootKeys.has(dedupKey)) continue;
+              seenLootKeys.add(dedupKey);
+              lootDrops.push({
+                type: "loot",
+                output: outId,
+                count: minCount,
+                station: `Loot: ${sourceName}`,
+                sourceName,
+                chance: `${pct}%`,
+                qtyRange,
+                ingredients: [],
+              });
+            }
+          }
+        } catch {}
+      }
+
+      // Pass 8: Auto-Parse Custom Trades (trading/*.json)
+      const trades = [];
+      const seenTradeKeys = new Set();
+      for (const te of tradeEntries) {
+        try {
+          const d = parseJsonc(decoder.decode(await readZipEntryBytes(te.entry)));
+          const tiers = Array.isArray(d && d.tiers) ? d.tiers : [];
+          if (!tiers.length) continue;
+          const traderName = prettifyFileLabel(te.fullName, "/trading/");
+
+          const parseQty = (q) => {
+            if (typeof q === "number") return Math.max(1, Math.round(q));
+            if (q && typeof q === "object") return Math.max(1, Math.round(q.min ?? q.max ?? 1));
+            return 1;
+          };
+
+          for (let ti = 0; ti < tiers.length; ti++) {
+            const tierObj = tiers[ti] || {};
+            const tradeList = [];
+            if (Array.isArray(tierObj.trades)) tradeList.push(...tierObj.trades);
+            if (Array.isArray(tierObj.groups)) {
+              for (const g of tierObj.groups) {
+                if (g && Array.isArray(g.trades)) tradeList.push(...g.trades);
+              }
+            }
+            for (const tr of tradeList) {
+              if (!tr || !Array.isArray(tr.wants) || !Array.isArray(tr.gives)) continue;
+              const ingIds = [];
+              const ingCounts = [];
+              for (const w of tr.wants) {
+                const wItem = w && (w.item || (Array.isArray(w.choice) && w.choice[0] && w.choice[0].item));
+                const nid = normId(wItem);
+                if (nid) {
+                  ingIds.push(nid);
+                  ingCounts.push(parseQty(w.quantity));
+                }
+              }
+              if (!ingIds.length) continue;
+              for (const g of tr.gives) {
+                const gItem = g && (g.item || (Array.isArray(g.choice) && g.choice[0] && g.choice[0].item));
+                const outId = normId(gItem);
+                if (!outId) continue;
+                const outCount = parseQty(g.quantity);
+                const dedupKey = `${traderName}|${ti + 1}|${ingIds.join(",")}|${outId}|${outCount}`;
+                if (seenTradeKeys.has(dedupKey)) continue;
+                seenTradeKeys.add(dedupKey);
+                trades.push({
+                  type: "trade",
+                  output: outId,
+                  count: outCount,
+                  station: `Trade: ${traderName}`,
+                  trader: traderName,
+                  tier: ti + 1,
+                  ingredients: ingIds,
+                  counts: ingCounts,
+                });
+              }
+            }
+          }
+        } catch {}
+      }
+
       return {
         id: makeUuid(),
         name: cleanName || "Custom Add-On",
         fileName: file.name,
         namespaces: namespaces.length ? namespaces : ["custom"],
         recipes,
+        lootDrops,
+        trades,
         textures,
         models,
         blockPlacers,
@@ -1787,6 +1947,8 @@
     // =========================================================================
     function buildBridgePayload(use3D) {
       const recipes = [];
+      const lootDrops = [];
+      const trades = [];
       const textures = {};
       const models = {};
       const blockPlacers = {};
@@ -1801,7 +1963,24 @@
       }
 
       for (const a of state.addons) {
-        addonMeta.push({ namespace: a.namespaces[0] || "custom", namespaces: a.namespaces, displayName: a.name, recipesCount: a.recipes.length, blocksCount: a.blocksCount || 0, itemsCount: a.itemsCount || 0 });
+        const aLoot = Array.isArray(a.lootDrops) ? a.lootDrops : [];
+        const aTrades = Array.isArray(a.trades) ? a.trades : [];
+        addonMeta.push({
+          name: a.name,
+          namespace: a.namespaces[0] || "custom",
+          namespaces: a.namespaces,
+          displayName: a.name,
+          recipes: a.recipes.length,
+          recipesCount: a.recipes.length,
+          blocks: a.blocksCount || 0,
+          blocksCount: a.blocksCount || 0,
+          items: a.itemsCount || 0,
+          itemsCount: a.itemsCount || 0,
+          lootDrops: aLoot.length,
+          lootDropsCount: aLoot.length,
+          trades: aTrades.length,
+          tradesCount: aTrades.length,
+        });
         Object.assign(textures, a.textures);
         Object.assign(models, a.models);
         Object.assign(blockPlacers, a.blockPlacers);
@@ -1826,8 +2005,10 @@
           delete copy._rawStation;
           recipes.push(copy);
         }
+        for (const d of aLoot) lootDrops.push({ ...d });
+        for (const tr of aTrades) trades.push({ ...tr });
       }
-      return { addonMeta, recipes, textures, models, blockPlacers, stations, icons3DMap };
+      return { addonMeta, recipes, lootDrops, trades, textures, models, blockPlacers, stations, icons3DMap };
     }
 
     function generateBridgeScript(bridgeName, payload, has3D) {
@@ -1835,7 +2016,17 @@
       const MAX_CHUNK = 1450;
 
       for (const meta of payload.addonMeta) {
-        chunks.push({ namespace: meta.namespace, namespaces: meta.namespaces, displayName: meta.displayName, recipesCount: meta.recipesCount, blocksCount: meta.blocksCount, itemsCount: meta.itemsCount });
+        chunks.push({
+          addons: [{ name: meta.name, namespace: meta.namespace, namespaces: meta.namespaces, recipes: meta.recipes, blocks: meta.blocks, items: meta.items, lootDrops: meta.lootDrops, trades: meta.trades }],
+          namespace: meta.namespace,
+          namespaces: meta.namespaces,
+          displayName: meta.displayName,
+          recipesCount: meta.recipesCount,
+          blocksCount: meta.blocksCount,
+          itemsCount: meta.itemsCount,
+          lootDropsCount: meta.lootDropsCount,
+          tradesCount: meta.tradesCount,
+        });
       }
       if (Object.keys(payload.stations).length > 0) {
         chunks.push({ stations: payload.stations });
@@ -1874,6 +2065,24 @@
         curLen += sLen;
       }
       if (curRecs.length > 0) chunks.push({ recipes: curRecs });
+
+      function chunkArray(fieldName, arr) {
+        let cur = [];
+        let len = 20;
+        for (const item of (arr || [])) {
+          const sLen = JSON.stringify(item).length + 2;
+          if (len + sLen > MAX_CHUNK && cur.length > 0) {
+            chunks.push({ [fieldName]: cur });
+            cur = [];
+            len = 20;
+          }
+          cur.push(item);
+          len += sLen;
+        }
+        if (cur.length > 0) chunks.push({ [fieldName]: cur });
+      }
+      chunkArray("lootDrops", payload.lootDrops);
+      chunkArray("trades", payload.trades);
 
       const iconCount = Object.keys(payload.icons3DMap || {}).length;
       return `/**
@@ -2165,11 +2374,42 @@ try {
           icons3D,
           item2DSpriteSet: new Set(),
           blockPlacers: { "cc:birch_table": "cc:birch_table" },
+          lootDrops: [
+            { type: "loot", output: "cc:umbral_end_stone", count: 2, station: "Loot: End Citadel Chest", sourceName: "End Citadel Chest", chance: "45%", qtyRange: "2-5", ingredients: [] },
+          ],
+          trades: [
+            { type: "trade", output: "cc:birch_table", count: 1, station: "Trade: Carpenter", trader: "Carpenter", tier: 1, ingredients: ["minecraft:emerald"], counts: [4] },
+          ],
           recipes: [
             { type: "crafting", shaped: true, pattern: ["SSS", "X X"], key: { S: "minecraft:birch_slab", X: "minecraft:stick" }, output: "cc:birch_table", count: 1, _rawStation: "cc:furniture_table", station: "Furniture Table" },
             { type: "crafting", shaped: true, pattern: ["W  ", "WWW", "X X"], key: { W: "minecraft:red_wool", X: "minecraft:acacia_planks" }, output: "loth_bf:acacia_armchair", count: 1, _rawStation: "cc:furniture_table", station: "Furniture Table" },
             { type: "stonecutting", input: "cc:umbral_end_stone", output: "cc:cobbled_umbral_end_stone_slab", count: 2 },
             { type: "stonecutting", input: "cc:umbral_end_stone", output: "cc:cobbled_umbral_stairs", count: 1 },
+          ],
+        },
+        {
+          id: makeUuid(),
+          name: "Shadow Dungeons & Traders",
+          fileName: "shadow_dungeons.mcaddon",
+          namespaces: ["sd"],
+          blocksCount: 18,
+          itemsCount: 32,
+          geoCount: 0,
+          customModelsCount: 0,
+          kept2DCount: 6,
+          customStations: {},
+          textures: {},
+          models: {},
+          icons3D: {},
+          item2DSpriteSet: new Set(),
+          blockPlacers: {},
+          recipes: [],
+          lootDrops: [
+            { type: "loot", output: "sd:shadow_blade", count: 1, station: "Loot: Shadow Warden", sourceName: "Shadow Warden", chance: "20%", qtyRange: "1", ingredients: [] },
+            { type: "loot", output: "sd:void_essence", count: 2, station: "Loot: Shadow Warden", sourceName: "Shadow Warden", chance: "80%", qtyRange: "2-4", ingredients: [] },
+          ],
+          trades: [
+            { type: "trade", output: "sd:dungeon_key", count: 1, station: "Trade: Relic Merchant", trader: "Relic Merchant", tier: 2, ingredients: ["minecraft:emerald", "sd:void_essence"], counts: [12, 2] },
           ],
         },
       ];
@@ -2217,17 +2457,23 @@ try {
     function renderAll() {
       const totalAddons = state.addons.length;
       let totalRecipes = 0;
+      let totalLoot = 0;
+      let totalTrades = 0;
       let totalGeos = 0;
       const icon3DKeys = new Set();
       for (const a of state.addons) {
         totalRecipes += a.recipes.length;
+        totalLoot += (a.lootDrops || []).length;
+        totalTrades += (a.trades || []).length;
         totalGeos += a.geoCount || 0;
         for (const k of Object.keys(a.icons3D || {})) icon3DKeys.add(k);
       }
+      const totalLootTrades = totalLoot + totalTrades;
       const stationList = Object.values(state.stations);
 
       document.getElementById("kpiAddons").textContent = totalAddons;
       document.getElementById("kpiRecipes").textContent = totalRecipes.toLocaleString();
+      document.getElementById("kpiLootTrades").textContent = totalLootTrades.toLocaleString();
       document.getElementById("kpiTextures").textContent = totalGeos.toLocaleString();
       document.getElementById("kpi3D").textContent = icon3DKeys.size.toLocaleString();
       document.getElementById("kpiStations").textContent = stationList.length;
@@ -2236,6 +2482,24 @@ try {
       document.getElementById("tab3DCount").textContent = icon3DKeys.size;
       document.getElementById("tabStationCount").textContent = stationList.length;
       document.getElementById("tabRecipeCount").textContent = totalRecipes;
+      document.getElementById("tabLootTradeCount").textContent = totalLootTrades;
+
+      // Multi-Pack Merge Mode indicator
+      const mergeBadge = document.getElementById("mergeModeBadge");
+      const mergeText = document.getElementById("mergeModeText");
+      if (totalAddons > 1) {
+        mergeBadge.textContent = `Merge Mode Active (${totalAddons} Packs -> 1)`;
+        mergeBadge.className = "px-2 py-0.5 rounded font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        mergeText.innerHTML = `Exporting will combine all <strong class="text-white">${totalAddons} add-ons</strong> (recipes, loot, trades &amp; 3D icons) into a single merged Bridge Pack.`;
+      } else if (totalAddons === 1) {
+        mergeBadge.textContent = "Single Pack Loaded";
+        mergeBadge.className = "px-2 py-0.5 rounded font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30";
+        mergeText.innerHTML = `Drop more add-ons or click <strong class="text-emerald-300">+ Add Packs</strong> to activate Multi-Pack Merge Mode.`;
+      } else {
+        mergeBadge.textContent = "Multi-Pack Merge Ready";
+        mergeBadge.className = "px-2 py-0.5 rounded font-semibold bg-slate-700/70 text-slate-300 border border-slate-600";
+        mergeText.innerHTML = `Drop multiple add-ons at once or click <strong class="text-emerald-300">+ Add Packs</strong> to merge them into one combined Bridge Pack.`;
+      }
 
       const hasData = totalAddons > 0;
       document.getElementById("btnDownloadMcpack").disabled = !hasData;
@@ -2248,6 +2512,7 @@ try {
       render3DPreviewGrid();
       renderStationsList();
       renderRecipesPreview();
+      renderLootTradesPreview();
     }
 
     function renderAddonsList() {
@@ -2265,6 +2530,8 @@ try {
             </div>
             <div class="text-xs text-slate-400 flex flex-wrap gap-x-3 gap-y-1">
               <span><strong class="text-emerald-300">${a.recipes.length}</strong> recipes</span>
+              <span><strong class="text-pink-300">${(a.lootDrops || []).length}</strong> loot drops</span>
+              <span><strong class="text-teal-300">${(a.trades || []).length}</strong> trades</span>
               <span><strong class="text-purple-300">${a.customModelsCount || 0}</strong> custom 3D models (${a.geoCount || 0} geos)</span>
               <span><strong class="text-sky-300">${Object.keys(a.icons3D || {}).length}</strong> 3D icons</span>
               <span><strong class="text-amber-300">${a.kept2DCount || 0}</strong> kept 2D (plants/doors)</span>
@@ -2418,6 +2685,58 @@ try {
       }).join("");
     }
 
+    function renderLootTradesPreview() {
+      const wrap = document.getElementById("lootTradesList");
+      const q = (document.getElementById("lootTradeSearchInput")?.value || "").trim().toLowerCase();
+      const rows = [];
+      for (const a of state.addons) {
+        for (const d of (a.lootDrops || [])) {
+          const hay = `${d.sourceName} ${d.output} loot drop ${a.name}`.toLowerCase();
+          if (!q || hay.includes(q)) rows.push({ kind: "loot", data: d, addon: a.name });
+        }
+        for (const tr of (a.trades || [])) {
+          const hay = `${tr.trader} ${tr.output} ${(tr.ingredients || []).join(" ")} trade ${a.name}`.toLowerCase();
+          if (!q || hay.includes(q)) rows.push({ kind: "trade", data: tr, addon: a.name });
+        }
+      }
+      if (!rows.length) {
+        wrap.innerHTML = `<div class="text-center py-8 text-sm text-slate-400">No matching loot drops or custom trades found.</div>`;
+        return;
+      }
+      wrap.innerHTML = rows.slice(0, 150).map(row => {
+        if (row.kind === "loot") {
+          const d = row.data;
+          return `
+            <div class="ore-slot rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded font-semibold bg-pink-500/15 text-pink-300 border border-pink-500/30">LOOT</span>
+                <span class="text-white font-semibold">${esc(d.sourceName)}</span>
+                <span class="text-slate-500">-&gt;</span>
+                <span class="mono text-emerald-300">${esc(d.output)}</span>
+                <span class="text-amber-300">Qty: ${esc(d.qtyRange || String(d.count || 1))}</span>
+                ${d.chance ? `<span class="text-sky-300">${esc(d.chance)}</span>` : ""}
+              </div>
+              <span class="text-[11px] text-slate-500 shrink-0">${esc(row.addon)}</span>
+            </div>
+          `;
+        }
+        const tr = row.data;
+        const wantsStr = (tr.ingredients || []).map((id, i) => `${(tr.counts && tr.counts[i]) || 1}x ${id}`).join(" + ");
+        return `
+          <div class="ore-slot rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded font-semibold bg-teal-500/15 text-teal-300 border border-teal-500/30">TRADE T${tr.tier || 1}</span>
+              <span class="text-white font-semibold">${esc(tr.trader)}</span>
+              <span class="mono text-slate-300">${esc(wantsStr)}</span>
+              <span class="text-slate-500">-&gt;</span>
+              <span class="mono text-emerald-300">${tr.count || 1}x ${esc(tr.output)}</span>
+            </div>
+            <span class="text-[11px] text-slate-500 shrink-0">${esc(row.addon)}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
     function switchTab(target) {
       state.activeTab = target;
       document.querySelectorAll(".tab-btn").forEach(b => {
@@ -2512,6 +2831,10 @@ try {
 
     document.getElementById("preview3dSearchInput").addEventListener("input", render3DPreviewGrid);
     document.getElementById("recipeSearchInput").addEventListener("input", renderRecipesPreview);
+    document.getElementById("lootTradeSearchInput").addEventListener("input", renderLootTradesPreview);
+    document.getElementById("btnAddMorePacks").addEventListener("click", () => {
+      document.getElementById("fileInput").click();
+    });
     document.getElementById("recipeTypeFilter").addEventListener("change", renderRecipesPreview);
 
     document.querySelectorAll(".shape-filter-btn").forEach(btn => {
